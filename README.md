@@ -4,7 +4,7 @@
 
 ## 폴더
 
-- `docs/` 웹사이트. GitHub Pages가 이 폴더를 그대로 보여 줍니다.
+- `docs/` 웹사이트. 이 폴더의 내용이 사이트로 올라갑니다.
   - `index.html` 소개 페이지, `play.html` 게임, `net.js` 함께하기 연결
   - `vendor/` three.js, PeerJS, MQTT.js (모두 MIT)
 - `game/index.html` 게임 원본. claude.ai 아티팩트로도 쓰는 판입니다.
@@ -12,9 +12,11 @@
 
 게임을 고칠 때는 `game/index.html`을 수정하고 `python3 build_site.py`를 실행하세요. `docs/play.html`은 직접 고치지 않습니다.
 
-## 사이트 켜기
+## 사이트
 
-Settings → Pages에서 Source를 **Deploy from a branch**, 브랜치를 **main**, 폴더를 **/docs**로 고르고 저장합니다.
+https://theseuk111-byte.github.io/claude-code-project/
+
+GitHub Pages는 `gh-pages` 브랜치를 보여 줍니다. `docs/`를 커밋한 뒤 `./publish.sh`를 실행하면 그 내용이 올라갑니다.
 
 로컬에서 볼 때: `cd docs && python3 -m http.server` 후 http://localhost:8000 (파일을 더블클릭해 열면 게임이 실행되지 않습니다)
 

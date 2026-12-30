@@ -69,6 +69,8 @@ dl.keys dt{color:var(--mint);font-weight:600}dl.keys dd{margin:0}
 #rooms button{display:flex;justify-content:space-between;width:100%;max-width:400px;min-height:46px;padding:8px 14px;margin-top:6px;border:1px solid #e9eee233;background:#0b0f0d88;border-radius:3px}
 #code{font:800 64px/1 Hahmlet,serif;letter-spacing:.08em;margin:0 0 4px}
 #plist{list-style:none;padding:0;margin:14px 0;display:grid;gap:4px;font-size:18px}
+#guide{background:linear-gradient(90deg,#070b09f2 0%,#070b09d0 44%,#070b0900 78%)}
+#guide>*{max-width:470px}#guide h2{font-size:40px;margin:20px 0 6px}#guide dl{margin:14px 0 6px}#gl{margin:0;padding:0;list-style:none}#gl li{padding:8px 0;border-top:1px solid #e9eee22e}
 #fade{position:fixed;inset:0;background:#000;pointer-events:none;z-index:15;opacity:1;transition:opacity .9s}
 #map{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-1.2deg);width:min(84vw,76vh,560px);aspect-ratio:1;background:#d9d3bd;box-shadow:0 18px 60px #000}
 #paper{background:#dcd6c2;color:#24231e;padding:30px 28px;text-shadow:none;transform:rotate(-.6deg);box-shadow:0 20px 70px #000;font:500 17px/1.85 Hahmlet,serif;white-space:pre-line}
@@ -80,7 +82,7 @@ dl.keys dt{color:var(--mint);font-weight:600}dl.keys dd{margin:0}
 #stick{position:absolute;width:112px;height:112px;margin:-56px;border-radius:50%;border:1px solid #fff5;background:#fff1}
 #stick::after{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px;border-radius:50%;background:#fff5;transform:translate(var(--x,0),var(--y,0))}
 .touch #stat{bottom:auto;top:106px}
-@media(max-width:600px){#menu{background:linear-gradient(0deg,#070b09f5 10%,#070b09a0 70%,#070b0950)}.act button{padding:8px 16px}label.row{grid-template-columns:104px 1fr 38px}}
+@media(max-width:600px){#guide{justify-content:flex-start;padding-top:42vh;background:linear-gradient(0deg,#070b09fa 48%,#070b0900 74%)}#guide>:first-child{margin-top:0}#menu{background:linear-gradient(0deg,#070b09f5 10%,#070b09a0 70%,#070b0950)}.act button{padding:8px 16px}label.row{grid-template-columns:104px 1fr 38px}}
 @media(max-height:560px){.screen{padding-block:12px}#menu h1{font-size:44px}#menu .lead{margin:4px 0 8px;font-size:14px;line-height:1.45;max-width:460px}.act{margin-top:10px}.fine{margin-top:8px;font-size:13px;line-height:1.4}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -112,7 +114,7 @@ dl.keys dt{color:var(--mint);font-weight:600}dl.keys dd{margin:0}
   <h1>잔류층</h1>
   <p class="lead">승강기가 없는 층에 섰다. 퓨즈를 찾아 다시 움직이게 하라. 이곳에 남은 것들은 저마다 다른 방식으로 당신을 알아챈다.</p>
   <div><div class="seg" id="diff" role="group" aria-label="난이도"><button data-d="0">산책</button><button data-d="1">당직</button><button data-d="2">악몽</button></div>
-  <div class="act"><button class="go" id="start" disabled>불러오는 중</button><button id="cont" hidden></button><button id="bmulti">함께하기</button><button id="bhelp">조작법</button><button id="bset">설정</button></div>
+  <div class="act"><button class="go" id="start" disabled>불러오는 중</button><button id="cont" hidden></button><button id="bmulti">함께하기</button><button id="bguide">괴물 공략</button><button id="bhelp">조작법</button><button id="bset">설정</button></div>
   <p class="fine">이어폰을 권합니다. 갑작스러운 소리와 깜박이는 빛이 나옵니다. 빛에 민감하다면 설정에서 번쩍임을 줄이세요.</p></div>
 </main>
 <section id="multi" class="screen veil" hidden><h2>함께하기</h2>
@@ -129,6 +131,12 @@ dl.keys dt{color:var(--mint);font-weight:600}dl.keys dd{margin:0}
   <p id="lwait" class="fine"></p>
   <div class="act"><button class="go" id="mgo">함께 내리기</button><claude-share><button id="inv">친구에게 공유</button></claude-share><button id="lout">방 나가기</button></div>
   <p class="fine">친구가 이 페이지를 열 수 있어야 합니다. 공유한 뒤 방 번호를 알려 주세요.</p></section>
+<section id="guide" class="screen" hidden>
+  <div class="seg" id="gtab" role="group" aria-label="괴물"></div>
+  <h2 id="gn"></h2><p id="gd"></p>
+  <dl class="keys" id="gk"></dl>
+  <ul id="gl"></ul>
+  <div class="act"><button class="go" id="gback">닫기</button></div></section>
 <section id="help" class="screen veil" hidden><h2>조작법</h2>
   <dl class="keys"><dt>W A S D</dt><dd>이동</dd><dt>마우스</dt><dd>시선. 고정되지 않으면 누른 채 끌기</dd><dt>Shift</dt><dd>달리기. 크게 들린다</dd><dt>C</dt><dd>앉기. 거의 들리지 않는다</dd><dt>F</dt><dd>손전등</dd><dt>E</dt><dd>줍기, 사물함에 숨기. 퓨즈는 길게</dd><dt>G</dt><dd>태엽 시계를 놓아 유인하기</dd><dt>M · Tab</dt><dd>지나온 곳의 약도</dd><dt>1 2 3 4</dt><dd>함께할 때 동료에게 신호</dd><dt>Esc</dt><dd>멈춤</dd></dl>
   <p class="fine">퓨즈함은 주황색 불빛과 낮은 전기음으로 찾습니다. 모두 모으면 처음 내린 승강기로 돌아가세요.</p>
@@ -761,7 +769,7 @@ scene.add(torch, torch.target);
 const scareL = new THREE.PointLight(0xff4a30, 0, 5, 1.5); scene.add(scareL);
 const dustN = 260, dust = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xbfb79c, size: .012, transparent: true, opacity: .32, depthWrite: false })); dust.geometry.setAttribute('position', new THREE.Float32BufferAttribute(Float32Array.from({ length: dustN * 3 }, () => Math.random() * 8), 3)); dust.frustumCulled = false; scene.add(dust);
 
-const show = id => { for (const s of ['menu', 'multi', 'lobby', 'help', 'settings', 'pause', 'note', 'dead', 'end']) $(s).hidden = s !== id; $('hud').hidden = !['play', 'ride', 'pause', 'note', 'down'].includes(G_.mode); $('touch').hidden = !(coarse && G_.mode === 'play'); };
+const show = id => { for (const s of ['menu', 'guide', 'multi', 'lobby', 'help', 'settings', 'pause', 'note', 'dead', 'end']) $(s).hidden = s !== id; $('hud').hidden = !['play', 'ride', 'pause', 'note', 'down'].includes(G_.mode); $('touch').hidden = !(coarse && G_.mode === 'play'); };
 let toastT; const toast = (t, s = 4) => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), s * 1000) };
 const fade = v => $('fade').style.opacity = v;
 let timers = []; const later = (s, f) => timers.push({ s, f });
@@ -952,8 +960,8 @@ function netLeave() { const q = NET.room; for (const m of NET.mates.values()) m.
 
 const say = t => $('mmsg').textContent = t, wait = ms => new Promise(f => setTimeout(f, ms)); let busy = false;
 async function openMulti() {
-  $('nick').value = cfg.nick; show('multi'); if (NET.lobby) return say(''); say('연결하는 중'); let ok = false; setTimeout(() => ok || say('아직 연결하는 중입니다. 이 페이지에 초대받아 로그인한 사람만 함께할 수 있습니다.'), 6000);
-  let q = null; try { q = await window.claude?.use('room') } catch {} ok = true; if (!q) return say('여기서는 함께하기를 쓸 수 없습니다. 이 페이지에 초대받은 계정으로 claude.ai에 로그인해 열어 주세요.');
+  $('nick').value = cfg.nick; show('multi'); if (NET.lobby) return say(''); say('연결하는 중'); let ok = false; setTimeout(() => ok || say('아직 연결하는 중입니다. 계속 안 되면 로그인 없이 되는 웹사이트에서 만나세요: theseuk111-byte.github.io/claude-code-project'), 6000);
+  let q = null; try { q = await window.claude?.use('room') } catch {} ok = true; if (!q) return say('이 링크에서는 함께하기를 쓸 수 없습니다. 로그인 없이 되는 웹사이트에서 만나세요: theseuk111-byte.github.io/claude-code-project');
   if (!NET.lobby) { NET.lobby = q; q.onPeers(drawRooms, () => { NET.lobby = null; if (NET.room) toast('연결이 끊겨 혼자 남았다', 5); NET.room = null; say('연결이 끊겼습니다. 새로고침한 뒤 다시 시도해 주세요.') }) } say('');
 }
 function drawRooms() { const w = $('rooms'); w.textContent = ''; const seen = new Set(); for (const q of peersOf(NET.lobby)) { const a = q.presence.open, c = String(a?.c || ''); if (q.sameTab || !/^\d{4}$/.test(c) || seen.has(c)) continue; seen.add(c); const b = document.createElement('button'), n = num(a.n, 1, 1, 4) | 0; b.append(Object.assign(document.createElement('span'), { textContent: `${c}  ${name10(a.nk)}의 방` }), Object.assign(document.createElement('span'), { textContent: `${n}/4 ${a.on ? '진행 중' : '대기 중'}` })); b.disabled = n > 3; b.onclick = () => enter(c); w.append(b) } }
@@ -1020,14 +1028,32 @@ function step(dt) {
 // ───────── 첫 화면 ─────────
 let mc = null;
 function menuScene() {
-  timers = []; G_.world = false; G_.wait = null; G_.mode = 'menu'; G_.exitOpen = false; G_.black = 0; G_.fear = 0; build(0, 77); let best = [0]; const N = L.N; for (let z = 1; z < N; z++) for (let x = 0; x < N; x++) for (let s = 0; s < 4; s++) { let n = 0, X = x, Z = z; while (n < 6) { const e = edge(L, X, Z, s); if (e === 1 || e === 3) break; X += SIDES[s][0]; Z += SIDES[s][1]; n++ } const sc = n >= 3 ? n + (edge(L, x, z, s) === 0 ? 1 : 0) + (z * 7 + x * 3) % 5 * .1 : 0; if (sc > best[0]) best = [sc, x, z, s, n] }
+  gcur = -1;  timers = []; G_.world = false; G_.wait = null; G_.mode = 'menu'; G_.exitOpen = false; G_.black = 0; G_.fear = 0; build(0, 77); let best = [0]; const N = L.N; for (let z = 1; z < N; z++) for (let x = 0; x < N; x++) for (let s = 0; s < 4; s++) { let n = 0, X = x, Z = z; while (n < 6) { const e = edge(L, X, Z, s); if (e === 1 || e === 3) break; X += SIDES[s][0]; Z += SIDES[s][1]; n++ } const sc = n >= 3 ? n + (edge(L, x, z, s) === 0 ? 1 : 0) + (z * 7 + x * 3) % 5 * .1 : 0; if (sc > best[0]) best = [sc, x, z, s, n] }
   const [, x, z, s, n] = best, [dx, dz] = SIDES[s]; mc = { x: (x + .5) * S - dx * .9, z: (z + .5) * S - dz * .9, yaw: Math.atan2(-dx, -dz) }; const e = new Entity('listener', (x + .5) * S + dx * Math.min(n * S, 6.2) - dz * -.35, (z + .5) * S + dz * Math.min(n * S, 6.2) + dx * .35); e.yaw = Math.atan2(-dx, -dz); e.place(0); L.ents = [e]; L.faulty = L.faulty.filter(([k]) => k !== z * N + x); player.light = false; torch.intensity = scareL.intensity = P.red.value = 0; indicator('--'); $('hud').hidden = true; show('menu'); fade(0);
   $('cont').hidden = !cfg.floor; $('cont').textContent = cfg.floor ? `${FLOORS[cfg.floor].name}부터 이어하기` : '';
 }
-function menuCam(dt) { const e = L.ents[0], J = e.J; e.stun = 1; gait(J, .5, .1, .4); J.spine.rotation.x = .24; J.chest.rotation.x = .2; J.neck.rotation.x = -.15; J.head.rotation.set(-.25, Math.sin(time * .5) * .5, Math.sin(time * .8) * .2); J.arm.forEach((a, i) => { a.sh.rotation.set(-.3, 0, a.s * .16); a.el.rotation.x = -.25; a.fs.forEach(([f], k) => f.rotation.x = -.2 + Math.sin(time * 3 + k + i) * .15) });
+const GUIDE = [
+  { k: 'listener', n: '나팔 머리', d: '눈이 없습니다. 대신 벽 너머의 발소리까지 듣습니다. 대기층과 보관층에 나옵니다.', f: [['들리는 거리', '달리기 15m, 걷기 5m, 앉아 걷기 1m'], ['위험 신호', '빨라지는 딸깍 소리, 길게 우는 소리'], ['속도', '쫓을 때는 달리는 당신보다 조금 느리다']], t: ['가까이 오면 앉아서 움직이거나 완전히 멈추세요. 소리를 내지 않으면 바로 옆도 지나갑니다.', '쫓기면 모퉁이까지 달린 뒤 앉아서 옆으로 빠지세요. 마지막으로 들은 자리를 뒤집니다.', '태엽 시계는 3초 뒤부터 9초쯤 울립니다. 가려는 곳의 반대편에 두세요.', '퓨즈를 뽑는 소리는 9m까지 들립니다. 뽑자마자 자리를 뜨세요.'] },
+  { k: 'tiler', n: '타일 사람', d: '벽에서 떨어져 나온 셋입니다. 누군가 보고 있으면 움직이지 못합니다. 목욕층에 나옵니다.', f: [['깨어나는 거리', '13m 안으로 들어왔을 때'], ['위험 신호', '타일이 갈리는 소리, 등이 깜박이는 것'], ['속도', '걷는 당신보다 빠르고 달리는 당신보다 느리다']], t: ['화면 안에 둔 채 뒷걸음으로 물러나세요. 벽을 등지면 뒤에서 오는 것을 막을 수 있습니다.', '등이 깜박이면 곧 정전입니다. 손전등을 켜서 정면으로 비추면 어두워도 멈춥니다.', '여럿이면 가장 가까운 것부터 보세요. 멀리 있는 것은 달려서 따돌릴 수 있습니다.', '태엽 시계에는 속지 않습니다. 함께라면 한 명이 보고 한 명이 퓨즈를 뽑으세요.'] },
+  { k: 'lamp', n: '갓', d: '빛을 먹는 순찰자입니다. 지나가는 곳마다 등이 꺼집니다. 보관층에 나옵니다.', f: [['알아채는 거리', '손전등을 켜면 17m, 끄면 2m 안쪽'], ['위험 신호', '주변 등이 꺼지고 나방이 보이는 것'], ['속도', '쫓을 때는 달리는 당신보다 조금 느리다']], t: ['등이 하나씩 꺼지면 손전등부터 끄세요. 벽이 사이에 있으면 빛을 보지 못합니다.', '갓이 붉게 밝아지면 들킨 것입니다. 불을 끄고 옆으로 비켜서면 마지막에 본 자리로만 갑니다.', '울리는 태엽 시계가 보이면 그쪽으로 갑니다.', '보관층에는 나팔 머리도 있습니다. 불을 끄고 앉아 있으면 둘 다 피할 수 있습니다.'] }
+];
+const LOCKER = '사물함은 들키기 전에만 안전합니다. 쫓기면서 들어가면 끌려 나옵니다.'; let gcur = -1;
+function guide(i) {
+  const g = GUIDE[i]; gcur = i; const e0 = L.ents[0], el = (t, x) => Object.assign(document.createElement(t), { textContent: x }); mc.e ??= e0;
+  if (e0 !== mc.e) L.root.remove(e0.J.root); mc.e.J.root.visible = false; const e = i ? new Entity(g.k, mc.e.x, mc.e.z) : mc.e; e.yaw = mc.e.yaw; e.J.root.visible = true; e.pt = 0; if (i === 1) pose(e.J, 0); e.place(0); L.ents = [e];
+  $('gn').textContent = g.n; $('gd').textContent = g.d; $('gk').replaceChildren(...g.f.flatMap(([a, b]) => [el('dt', a), el('dd', b)])); $('gl').replaceChildren(...[...g.t, LOCKER].map(x => el('li', x))); [...$('gtab').children].forEach((b, k) => b.setAttribute('aria-pressed', k === i)); show('guide'); $('guide').scrollTop = 0;
+}
+function guideOff() { if (gcur > 0) { L.root.remove(L.ents[0].J.root); mc.e.J.root.visible = true; L.ents = [mc.e] } gcur = -1; show('menu') }
+function guideCam(dt) {
+  const e = L.ents[0], wide = innerWidth > 600, d = (gcur === 1 ? 2.5 : 3.1) * (wide ? 1 : 1.3), a = mc.yaw + Math.sin(time * .3) * .22;
+  if (gcur === 1) { e.pt += dt; if (e.pt > 2.4) { e.pt = 0; e.gp = ((e.gp || 0) + 1) % 6; pose(e.J, e.gp) } } else if (gcur === 2) { e.say = 9; e.state = 'roam'; e.v = 0; e.anim(dt); const b = .35 + .3 * Math.sin(time * 1.2); e.J.shadeM.emissiveIntensity = b; e.J.bulbM.color.setRGB(b * 5, b * 1.6, b * .3) }
+  cam.position.set(e.x + Math.sin(a) * d, 1.35, e.z + Math.cos(a) * d); cam.rotation.set(wide ? 0 : -.24, a + (wide ? Math.min(.5, .26 * cam.aspect) : 0), 0);
+}
+function menuCam(dt) { if (gcur > 0) return guideCam(dt); const e = L.ents[0], J = e.J; e.stun = 1; gait(J, .5, .1, .4); J.spine.rotation.x = .24; J.chest.rotation.x = .2; J.neck.rotation.x = -.15; J.head.rotation.set(-.25, Math.sin(time * .5) * .5, Math.sin(time * .8) * .2); J.arm.forEach((a, i) => { a.sh.rotation.set(-.3, 0, a.s * .16); a.el.rotation.x = -.25; a.fs.forEach(([f], k) => f.rotation.x = -.2 + Math.sin(time * 3 + k + i) * .15) }); if (gcur === 0) return guideCam(dt);
   const o = innerWidth > 700 ? .16 : 0; cam.position.set(mc.x + Math.sin(time * .13) * .12, 1.5 + Math.sin(time * .4) * .02, mc.z + Math.cos(time * .11) * .12); cam.rotation.set(-.01 + Math.sin(time * .21) * .012, mc.yaw + o + Math.sin(time * .17) * .03, 0) }
 
 // ───────── 화면 버튼 ─────────
+GUIDE.forEach((g, i) => { const b = document.createElement('button'); b.textContent = g.n; b.onclick = () => guide(i); $('gtab').append(b) }); $('bguide').onclick = () => guide(0); $('gback').onclick = guideOff; addEventListener('keydown', e => { if (gcur >= 0 && e.code === 'Escape') guideOff() });
 let back = 'menu'; const sub = (id, from) => { back = from; show(id) }; $('bmulti').onclick = () => openMulti(); $('bhelp').onclick = () => sub('help', 'menu'); $('bset').onclick = () => sub('settings', 'menu'); $('phelp').onclick = () => sub('help', 'pause'); $('pset').onclick = () => sub('settings', 'pause'); document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => show(back));
 const begin = i => { audioInit(); grab(); netLeave(); if (!i) { cfg.notes = []; cfg.floor = 0; G_.time = G_.deaths = 0; player.clocks = 1 } player.bat = 100; mapOn = false; $('map').hidden = true; startFloor(i) };
 $('start').onclick = () => begin(0); $('cont').onclick = () => begin(cfg.floor); $('resume').onclick = () => { audioInit(); resume() }; $('nclose').onclick = closeNote; $('retry').onclick = () => { grab(); mapOn = false; $('map').hidden = true; player.bat = 100; startFloor(G_.floor) }; for (const b of ['quit', 'dquit', 'equit']) $(b).onclick = () => { fade(1); if (b === 'quit') netLeave(); setTimeout(() => { menuScene(); if (NET.room) lobbyShow() }, 500) };

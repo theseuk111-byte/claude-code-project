@@ -6,7 +6,8 @@ const OPT = { peer: {}, brokers: ['wss://public:public@public.cloud.shiftr.io', 
 {
   const SLOTS = 4, TAG = 'zanryu-', rid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
 
-  async function join(name) {
+  // hall: 모두가 모이는 로비. 중계 서버만 쓰고, 사람이 많아도 되게 천천히 알린다
+  async function join(name, hall) {
     const id = rid(), seen = new Map(), subs = new Set(), links = [], conns = new Set(), stop = []; let mine = {}, n = 0, left = false, snap = [], lastRelay = 0, dirty = false;
     const entry = (peer, presence) => ({ peer, kind: 'viewer', sameTab: peer === id, isMe: peer === id, presence });
     const fire = () => { snap = [entry(id, mine), ...[...seen].map(([k, v]) => entry(k, v.p))]; subs.forEach(f => f({ peers: snap })) };
@@ -14,12 +15,12 @@ const OPT = { peer: {}, brokers: ['wss://public:public@public.cloud.shiftr.io', 
     const take = (m, conn) => {
       if (left || !m || typeof m !== 'object' || typeof m.i !== 'string' || m.i.length > 32 || m.i === id) return; if (conn) conn.who = m.i;
       const o = seen.get(m.i); if (m.bye) { if (seen.delete(m.i)) fire(); return } if (!m.p || typeof m.p !== 'object' || typeof m.n !== 'number') return;
-      if (!o && seen.size > 12) return; if (o) { o.t = Date.now(); if (m.n <= o.n) return } seen.set(m.i, { n: m.n, p: m.p, t: Date.now() }); fire(); if (!o) relay(true);
+      if (!o && seen.size > (hall ? 150 : 12)) return; if (o) { o.t = Date.now(); if (m.n <= o.n) return } seen.set(m.i, { n: m.n, p: m.p, t: Date.now() }); fire(); if (!o) hall ? (dirty = true) : relay(true);
     };
     const direct = m => conns.forEach(c => { if (c.open) try { c.send(m) } catch {} });
     const relay = now => {                   // 모두와 직접 이어져 있으면 중계는 1초에 한 번만
       const on = new Set([...conns].filter(c => c.open).map(c => c.who)), all = seen.size && [...seen.keys()].every(k => on.has(k)), t = Date.now();
-      if (!now && t - lastRelay < (all ? 1000 : 100)) { dirty = true; return } lastRelay = t; dirty = false; const s = JSON.stringify(pack()); links.forEach(c => { if (c.connected) c.publish(topic, s, { qos: 0 }) });
+      if (!now && t - lastRelay < (hall ? 700 : all ? 1000 : 100)) { dirty = true; return } lastRelay = t; dirty = false; const s = JSON.stringify(pack()); links.forEach(c => { if (c.connected) c.publish(topic, s, { qos: 0 }) });
     };
     const topic = `${TAG}v1/${name}`;
 
@@ -38,12 +39,12 @@ const OPT = { peer: {}, brokers: ['wss://public:public@public.cloud.shiftr.io', 
       dial(); const again = setInterval(dial, 6000); stop.push(() => clearInterval(again)); return 'peer';
     };
 
-    const roads = [...OPT.brokers.map(viaMqtt), viaPeer()]; roads.forEach(r => r.catch(() => {}));
+    const roads = [...OPT.brokers.map(viaMqtt), ...(hall ? [] : [viaPeer()])]; roads.forEach(r => r.catch(() => {}));
     const wake = () => { if (document.hidden || left) return; links.forEach(c => { if (!c.connected) try { c.reconnect() } catch {} }); relay(true) }; document.addEventListener('visibilitychange', wake); addEventListener('online', wake); stop.push(() => { document.removeEventListener('visibilitychange', wake); removeEventListener('online', wake) });   // 다른 앱에 다녀오면 바로 다시 잇는다
     const close = () => { left = true; stop.forEach(f => { try { f() } catch {} }) };
     try { await Promise.any(roads) } catch { close(); throw { code: 'no_route' } }
     await Promise.race([Promise.allSettled(roads), new Promise(f => setTimeout(f, 1500))]);   // 느린 길에도 잠깐 시간을 준다
-    const beat = setInterval(() => { direct(pack()); relay(); let cut = false; for (const [k, v] of seen) if (Date.now() - v.t > 7000) cut = seen.delete(k); if (cut) fire() }, 1000), flush = setInterval(() => { if (dirty) relay() }, 50);
+    const beat = setInterval(() => { direct(pack()); if (!hall || Date.now() - lastRelay > 4000) relay(); let cut = false; for (const [k, v] of seen) if (Date.now() - v.t > (hall ? 15000 : 7000)) cut = seen.delete(k); if (cut) fire() }, 1000), flush = setInterval(() => { if (dirty) relay() }, 50);
     const bye = () => { const m = { i: id, bye: 1 }; direct(m); links.forEach(c => { if (c.connected) c.publish(topic, JSON.stringify(m)) }) }; addEventListener('pagehide', bye); fire();
     return {
       name, peers: () => snap, connected: () => true, roads: () => ({ relay: links.filter(c => c.connected).length, direct: [...conns].filter(c => c.open).length }),
@@ -52,6 +53,8 @@ const OPT = { peer: {}, brokers: ['wss://public:public@public.cloud.shiftr.io', 
       async leave() { clearInterval(beat); clearInterval(flush); removeEventListener('pagehide', bye); bye(); subs.clear(); left = true; setTimeout(close, 300) }
     };
   }
-  const lobby = { peers: () => [], onPeers: () => () => {}, presence: async () => {}, connected: () => true, join };
-  window.claude = { use: async k => k === 'room' ? lobby : null };
+  // 로비에 닿지 못해도 방 번호로는 만날 수 있게 빈 로비를 돌려준다
+  let lobby = null; const empty = { offline: true, peers: () => [], onPeers: () => () => {}, presence: async () => {}, connected: () => false };
+  const open = async () => { if (lobby) return lobby; try { lobby = { ...await join('hall', true), join: n => join(n) }; return lobby } catch { return { ...empty, join: n => join(n) } } };
+  window.claude = { use: async k => k === 'room' ? open() : null };
 }

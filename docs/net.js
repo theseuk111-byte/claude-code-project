@@ -4,7 +4,7 @@
 // 같은 소식이 여러 길로 와도 번호(n)를 보고 한 번만 받는다.
 const OPT = { peer: {}, brokers: ['wss://public:public@public.cloud.shiftr.io', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'], ...window.ZANRYU_NET };
 {
-  const SLOTS = 4, TAG = 'zanryu-', rid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
+  const SLOTS = 4, TAG = 'zanryu2-', rid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
 
   // hall: 모두가 모이는 로비. 중계 서버만 쓰고, 사람이 많아도 되게 천천히 알린다
   async function join(name, hall) {
@@ -20,7 +20,7 @@ const OPT = { peer: {}, brokers: ['wss://public:public@public.cloud.shiftr.io', 
     const direct = m => conns.forEach(c => { if (c.open) try { c.send(m) } catch {} });
     const relay = now => {                   // 모두와 직접 이어져 있으면 중계는 1초에 한 번만
       const on = new Set([...conns].filter(c => c.open).map(c => c.who)), all = seen.size && [...seen.keys()].every(k => on.has(k)), t = Date.now();
-      if (!now && t - lastRelay < (hall ? 700 : all ? 1000 : 100)) { dirty = true; return } lastRelay = t; dirty = false; const s = JSON.stringify(pack()); links.forEach(c => { if (c.connected) c.publish(topic, s, { qos: 0 }) });
+      if (!now && t - lastRelay < (hall ? 280 : all ? 1000 : 100)) { dirty = true; return } lastRelay = t; dirty = false; const s = JSON.stringify(pack()); links.forEach(c => { if (c.connected) c.publish(topic, s, { qos: 0 }) });
     };
     const topic = `${TAG}v1/${name}`;
 

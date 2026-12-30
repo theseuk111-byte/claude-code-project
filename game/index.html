@@ -1636,7 +1636,7 @@ async function login() {
   let done = false; setTimeout(() => done || say('아직 연결하는 중입니다. 계속 안 되면 로그인 없이 되는 웹사이트에서 만나세요: theseuk111-byte.github.io/claude-code-project'), 9000);
   let q = NET.lobby; try { q ||= await window.claude?.use('room') } catch {} done = true; busy = false; if (!q) return say('이 링크에서는 함께하기를 쓸 수 없습니다. 로그인 없이 되는 웹사이트에서 만나세요: theseuk111-byte.github.io/claude-code-project');
   if (!NET.lobby) { NET.lobby = q; q.onPeers(drawRooms, () => { NET.lobby = null; NET.id = false; if (NET.on) toast('연결이 끊겨 혼자 남았다', 5); NET.room = null; if (!NET.on) { openMulti(); say('연결이 끊겼습니다. 새로고침한 뒤 다시 시도해 주세요.') } }) }
-  NET.id = true; NET.adk = ''; $('myid').textContent = cfg.nick; if (q.offline) { NET.lobby = q } if (['menu', 'hub'].includes(G_.mode)) hubScene(); advertise(); if (q.offline) say('로비 서버에 닿지 못했습니다. 방 번호로는 만날 수 있습니다. 로비를 쓰려면 새로고침해 주세요.');
+  NET.id = true; NET.adk = ''; $('myid').textContent = cfg.nick; if (q.offline) { NET.lobby = q } if (['menu', 'hub'].includes(G_.mode)) hubScene(); advertise(); if (q.offline) say('로비 서버에 닿지 못했습니다. 방 번호로는 만날 수 있습니다. 로비는 계속 다시 연결하는 중입니다.');
   if (hallPeers().some(x => name10(x.presence.nk) === cfg.nick)) say('같은 아이디를 쓰는 사람이 있습니다. 친구가 헷갈릴 수 있어요.'); if (NET.want) { const c = NET.want; NET.want = ''; enter(c) }
 }
 function status(q) { const a = q.presence.at; if (!a || typeof a !== 'object') return Array.isArray(q.presence.h) ? { t: '로비에 있음', free: true } : { t: '로비 밖에 있음' }; const c = String(a.c || ''), n = num(a.n, 1, 1, 4) | 0; return { c: /^\d{4}$/.test(c) ? c : '', n, t: `${n}/4명, ${a.on ? '게임 중' : '방에서 대기 중'}` } }

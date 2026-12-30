@@ -67,7 +67,7 @@ dl.keys dt{color:var(--mint);font-weight:600}dl.keys dd{margin:0}
 .inp{min-height:46px;padding:8px 14px;border:1px solid #e9eee255;background:#0b0f0daa;border-radius:3px;font-size:16px;user-select:text;-webkit-user-select:text}
 .join{display:flex;gap:10px;margin-top:10px;max-width:400px}.join .inp{flex:1}.join button{min-height:46px;padding:8px 20px;border:1px solid #e9eee255;background:#0b0f0daa;border-radius:3px}
 #mmsg{min-height:26px;margin:12px 0 0;color:#ffcf6b}
-#rooms button{display:flex;justify-content:space-between;width:100%;max-width:400px;min-height:46px;padding:8px 14px;margin-top:6px;border:1px solid #e9eee233;background:#0b0f0d88;border-radius:3px}
+.ppl{max-width:400px;max-height:250px;overflow-y:auto}.ppl div{display:flex;align-items:center;gap:12px;padding:6px 0;border-top:1px solid #e9eee22e}.ppl span{flex:1}.ppl small{display:block;font-size:14px;line-height:1.3;color:var(--dim)}.ppl button{min-height:44px;padding:6px 18px;border:1px solid var(--mint);color:var(--mint);background:none;border-radius:3px}.ppl button:disabled{border-color:#0000;color:var(--dim)}
 #code{font:800 64px/1 Hahmlet,serif;letter-spacing:.08em;margin:0 0 4px}
 #plist{list-style:none;padding:0;margin:14px 0;display:grid;gap:4px;font-size:18px}
 #guide{background:linear-gradient(90deg,#070b09f2 0%,#070b09d0 44%,#070b0900 78%)}
@@ -119,19 +119,24 @@ dl.keys dt{color:var(--mint);font-weight:600}dl.keys dd{margin:0}
   <p class="fine">이어폰을 권합니다. 갑작스러운 소리와 깜박이는 빛이 나옵니다. 빛에 민감하다면 설정에서 번쩍임을 줄이세요.</p></div>
 </main>
 <section id="multi" class="screen veil" hidden><h2>함께하기</h2>
-  <p style="margin:0 0 14px">최대 네 명이 같은 층에 내립니다. 쓰러진 동료는 일으킬 수 있고, 모두 쓰러지면 그 층을 다시 시작합니다.</p>
-  <label class="row" style="max-width:400px;grid-template-columns:60px 1fr"><span>이름</span><input class="inp" id="nick" maxlength="10" autocomplete="off"></label>
-  <div class="act" style="margin-top:10px"><button class="go" id="mk">방 만들기</button></div>
-  <form class="join" id="jf"><input class="inp" id="jcode" inputmode="numeric" maxlength="4" placeholder="방 번호 네 자리" aria-label="방 번호" autocomplete="off"><button>들어가기</button></form>
-  <p id="mmsg" role="status"></p><div id="rooms"></div>
+  <p style="margin:0 0 14px">아이디를 정하고 로비에서 친구를 만나세요. 최대 네 명이 같은 층에 내리고, 쓰러진 동료는 일으킬 수 있고, 모두 쓰러지면 그 층을 다시 시작합니다.</p>
+  <form class="join" id="login"><input class="inp" id="nick" maxlength="10" placeholder="내 아이디" aria-label="내 아이디" autocomplete="off"><button>로비 들어가기</button></form>
+  <div id="hall" hidden><p style="margin:0">내 아이디 <b id="myid"></b></p>
+    <form class="join" id="jf"><input class="inp" id="jcode" maxlength="10" placeholder="친구 아이디 또는 방 번호" aria-label="친구 아이디 또는 방 번호" autocomplete="off"><button>같이 가기</button></form>
+    <p class="fine" id="cnt" style="margin-top:20px"></p><div id="rooms" class="ppl"></div>
+    <div class="act"><button class="go" id="mk">방 만들기</button></div></div>
+  <p id="mmsg" role="status"></p>
   <div class="act"><button data-home>뒤로</button></div></section>
+<section id="invite" class="screen veil" hidden><h2 id="ivt"></h2><p>같은 방으로 들어갈까요?</p><div class="act"><button class="go" id="ivy">들어가기</button><button id="ivn">거절</button></div></section>
 <section id="lobby" class="screen veil" hidden><p class="fine" style="margin:0">방 번호</p><p id="code"></p>
   <ul id="plist"></ul>
   <div id="hostbox"><div class="seg" id="mdiff" role="group" aria-label="난이도"><button data-d="0">산책</button><button data-d="1">당직</button><button data-d="2">악몽</button></div>
   <div class="seg" id="mfloor" role="group" aria-label="시작 층" style="margin-top:10px"><button data-d="0">대기층</button><button data-d="1">목욕층</button><button data-d="2">보관층</button></div></div>
-  <p id="lwait" class="fine"></p><p id="lnet" class="fine" style="margin-top:4px"></p>
+  <p id="lwait" class="fine"></p><label class="row" id="pvrow" style="grid-template-columns:auto 1fr"><input type="checkbox" id="pv"><span>로비 목록에서 이 방 숨기기</span></label>
+  <p class="fine" id="cnt2"></p><div id="ppl2" class="ppl"></div>
+  <p id="lnet" class="fine" style="margin-top:4px"></p>
   <div class="act"><button class="go" id="mgo">함께 내리기</button><button id="inv">초대 링크 복사</button><button id="lout">방 나가기</button></div>
-  <p class="fine">초대 링크를 받은 친구는 바로 이 방으로 들어옵니다. 방 번호를 직접 알려 줘도 됩니다.</p></section>
+  <p class="fine">친구가 로비에서 내 아이디를 치면 이 방으로 들어옵니다. 초대 링크나 방 번호를 보내도 됩니다.</p></section>
 <section id="guide" class="screen" hidden>
   <div class="seg" id="gtab" role="group" aria-label="괴물"></div>
   <h2 id="gn"></h2><p id="gd"></p>
@@ -773,7 +778,7 @@ scene.add(torch, torch.target);
 const scareL = new THREE.PointLight(0xff4a30, 0, 5, 1.5); scene.add(scareL);
 const dustN = 260, dust = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xbfb79c, size: .012, transparent: true, opacity: .32, depthWrite: false })); dust.geometry.setAttribute('position', new THREE.Float32BufferAttribute(Float32Array.from({ length: dustN * 3 }, () => Math.random() * 8), 3)); dust.frustumCulled = false; scene.add(dust);
 
-const show = id => { for (const s of ['menu', 'guide', 'multi', 'lobby', 'help', 'settings', 'pause', 'note', 'dead', 'end']) $(s).hidden = s !== id; $('hud').hidden = !['play', 'ride', 'pause', 'note', 'down'].includes(G_.mode); $('touch').hidden = !(coarse && G_.mode === 'play'); };
+const show = id => { for (const s of ['menu', 'guide', 'invite', 'multi', 'lobby', 'help', 'settings', 'pause', 'note', 'dead', 'end']) $(s).hidden = s !== id; $('hud').hidden = !['play', 'ride', 'pause', 'note', 'down'].includes(G_.mode); $('touch').hidden = !(coarse && G_.mode === 'play'); };
 let toastT; const toast = (t, s = 4) => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), s * 1000) };
 const fade = v => $('fade').style.opacity = v;
 let timers = []; const later = (s, f) => timers.push({ s, f });
@@ -876,7 +881,7 @@ function takeFuse(i, by) {
 // ───────── 함께하기 ─────────
 // 각자 자기 상태(presence)만 올린다. 엔티티는 방장이 움직이고, 주운 물건은 모두의 목록을 합친다.
 // 방장은 가장 먼저 들어온 사람이며, 나가거나 탭을 숨기면 다음 사람이 마지막 상태에서 이어받는다.
-const NET = { lobby: null, room: null, code: '', host: false, on: false, run: 0, o: 0, dc: 0, dn: 0, k: 0, n: 1, seed: 0, d: 1, lv: 0, away: false, tk: new Set(), ck: [], nz: [], nzn: 0, kl: {}, rv: {}, sy: [0, 0], imm: 0, wipe: 0, sendT: 0, mates: new Map(), lights: [] };
+const NET = { lobby: null, room: null, code: '', host: false, on: false, run: 0, o: 0, dc: 0, dn: 0, k: 0, n: 1, seed: 0, d: 1, lv: 0, away: false, tk: new Set(), ck: [], nz: [], nzn: 0, kl: {}, rv: {}, id: false, inv: null, want: '', adk: '', sig: '', sy: [0, 0], imm: 0, wipe: 0, sendT: 0, mates: new Map(), lights: [] };
 const MP = () => NET.on, TINT = ['#e0b13a', '#4fb0a5', '#e0785a', '#b59ad6'], SIG = ['여기야', '조용히', '도망쳐', '퓨즈 찾았어'];
 const num = (v, d = 0, a = -1e4, b = 1e4) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d, arr = v => Array.isArray(v) ? v : [], name10 = v => String(typeof v === 'string' ? v : '').replace(/[\p{C}]/gu, '').trim().slice(0, 10) || '점검원';
 const peersOf = room => { try { return room ? room.peers().filter(q => q.kind === 'viewer') : [] } catch { return [] } };
@@ -955,32 +960,53 @@ function watchMate(dt) {
   $('prompt').textContent = `쓰러졌다. ${m.nick}의 눈으로 보는 중`; cam.position.set(m.x, m.crouch ? .95 : 1.6, m.z); cam.rotation.set(m.pitch, m.yaw, 0);
 }
 function netSend(dt) {
-  if (!NET.room || (NET.sendT -= dt) > 0) return; NET.sendT = NET.on ? .066 : .4; const p = player, f2 = v => +v.toFixed(2), o = { nk: name10(cfg.nick), o: NET.o, r: NET.run, dc: NET.dc, aw: NET.away ? 1 : null };
+  if (!NET.room || (NET.sendT -= dt) > 0) return; NET.sendT = NET.on ? .066 : .4; const p = player, f2 = v => +v.toFixed(2), o = { nk: name10(cfg.nick), o: NET.o, r: NET.run, dc: NET.dc, aw: NET.away ? 1 : null, pv: NET.host && $('pv').checked ? 1 : null };
   if (NET.on) { Object.assign(o, { p: [f2(p.x), f2(p.z), f2(p.yaw), f2(p.pitch), (p.light ? 1 : 0) | (p.crouch ? 2 : 0) | (p.hide ? 4 : 0) | (NET.dn ? 8 : 0) | (NET.imm > 0 ? 16 : 0), f2(me().fov)], tk: [...NET.tk], ck: NET.ck, nz: NET.nz, rv: NET.rv, sy: NET.sy });
     o.st = NET.host ? { on: 1, run: NET.run, fl: G_.floor, sd: NET.seed, n: NET.n, d: NET.d, k: ++NET.k, g: f2(G_.grace), bl: f2(Math.max(0, G_.black)), nb: f2(G_.nextBlack), lv: NET.lv, kl: NET.kl, e: L.ents.map(e => [f2(e.x), f2(e.z), f2(e.yaw % TAU), STATES.indexOf(e.state), f2(e.v), e.moving ? e.pose | 0 : -1]) } : null } else Object.assign(o, { st: null, p: null });
-  NET.room.presence(o).catch(() => {}); if (NET.host && NET.lobby && (NET.adT = (NET.adT || 0) - 1) < 0) { NET.adT = NET.on ? 30 : 4; NET.lobby.presence({ open: { c: NET.code, n: others().length + 1, nk: o.nk, on: NET.on ? 1 : 0 } }).catch(() => {}) } else if (!NET.host && NET.adv) NET.lobby?.presence({ open: null }).catch(() => {}); NET.adv = NET.host;
+  NET.room.presence(o).catch(() => {}); advertise();
 }
 document.addEventListener('visibilitychange', () => { if (!NET.room) return; NET.away = document.hidden; NET.room.presence({ aw: NET.away ? 1 : null }).catch(() => {}); if (NET.away) NET.host = false });
-function netLeave() { const q = NET.room; for (const m of NET.mates.values()) m.gone(); NET.mates.clear(); for (const l of NET.lights) { scene.remove(l, l.target); l.dispose() } Object.assign(NET, { room: null, on: false, host: false, run: 0, o: 0, dn: 0, dc: 0, k: 0, rv: {}, kl: {}, lights: [], sy: [0, 0], tk: new Set() }); $('mates').textContent = ''; $('tsig').hidden = true; $('sig').hidden = true; q?.leave().catch(() => {}); NET.lobby?.presence({ open: null }).catch(() => {}) }
+function netLeave() { const q = NET.room; for (const m of NET.mates.values()) m.gone(); NET.mates.clear(); for (const l of NET.lights) { scene.remove(l, l.target); l.dispose() } Object.assign(NET, { room: null, on: false, host: false, run: 0, o: 0, dn: 0, dc: 0, k: 0, rv: {}, kl: {}, lights: [], sy: [0, 0], tk: new Set() }); $('mates').textContent = ''; $('tsig').hidden = true; $('sig').hidden = true; q?.leave().catch(() => {}); NET.inv = null; $('pv').checked = false; advertise() }
 
 const say = t => $('mmsg').textContent = t, wait = ms => new Promise(f => setTimeout(f, ms)); let busy = false;
-async function openMulti() {
-  $('nick').value = cfg.nick; show('multi'); if (NET.lobby) return say(''); say('연결하는 중'); let ok = false; setTimeout(() => ok || say('아직 연결하는 중입니다.'), 6000);
-  let q = null; try { q = await window.claude?.use('room') } catch {} ok = true; if (!q) return say('이 브라우저에서는 함께하기를 쓸 수 없습니다. 최신 브라우저로 열어 주세요.');
-  if (!NET.lobby) { NET.lobby = q; q.onPeers(drawRooms, () => { NET.lobby = null; if (NET.room) toast('연결이 끊겨 혼자 남았다', 5); NET.room = null; say('연결이 끊겼습니다. 새로고침한 뒤 다시 시도해 주세요.') }) } say('');
+const hallPeers = () => peersOf(NET.lobby).filter(q => !q.sameTab && typeof q.presence.nk === 'string'), hallMe = () => peersOf(NET.lobby).find(q => q.sameTab)?.peer;
+function advertise() {                       // 로비에 내 아이디와 지금 있는 방을 알린다
+  if (!NET.lobby || !NET.id) return; const pv = NET.room && (NET.host ? $('pv').checked : others().some(q => q.presence.pv)), o = { nk: name10(cfg.nick), at: NET.room ? { c: pv ? '' : NET.code, n: Math.min(4, others().length + 1), on: NET.on ? 1 : 0 } : null, inv: NET.room && NET.inv || null }, k = JSON.stringify(o); if (k === NET.adk) return; NET.adk = k; NET.lobby.presence(o).catch(() => { NET.adk = '' });
 }
-function drawRooms() { const w = $('rooms'); w.textContent = ''; const seen = new Set(); for (const q of peersOf(NET.lobby)) { const a = q.presence.open, c = String(a?.c || ''); if (q.sameTab || !/^\d{4}$/.test(c) || seen.has(c)) continue; seen.add(c); const b = document.createElement('button'), n = num(a.n, 1, 1, 4) | 0; b.append(Object.assign(document.createElement('span'), { textContent: `${c}  ${name10(a.nk)}의 방` }), Object.assign(document.createElement('span'), { textContent: `${n}/4 ${a.on ? '진행 중' : '대기 중'}` })); b.disabled = n > 3; b.onclick = () => enter(c); w.append(b) } }
+async function openMulti() {
+  $('nick').value = cfg.nick; $('login').hidden = !!NET.id; $('hall').hidden = !NET.id; show('multi'); say(''); if (NET.id) drawRooms(); else $('nick').focus();
+}
+async function login() {
+  const n = $('nick').value.trim(); if (!n) return say('아이디를 적어 주세요. 실명 대신 별명을 쓰세요.'); if (/^\d{4}$/.test(n)) return say('숫자 네 자리는 방 번호와 헷갈립니다. 다른 아이디를 써 주세요.'); if (busy) return; busy = true; cfg.nick = name10(n); save(); audioInit(); say('로비에 연결하는 중');
+  let done = false; setTimeout(() => done || say('아직 연결하는 중입니다. 계속 안 되면 로그인 없이 되는 웹사이트에서 만나세요: theseuk111-byte.github.io/claude-code-project'), 9000);
+  let q = NET.lobby; try { q ||= await window.claude?.use('room') } catch {} done = true; busy = false; if (!q) return say('이 링크에서는 함께하기를 쓸 수 없습니다. 로그인 없이 되는 웹사이트에서 만나세요: theseuk111-byte.github.io/claude-code-project');
+  if (!NET.lobby) { NET.lobby = q; q.onPeers(drawRooms, () => { NET.lobby = null; NET.id = false; if (NET.on) toast('연결이 끊겨 혼자 남았다', 5); NET.room = null; if (!NET.on) { openMulti(); say('연결이 끊겼습니다. 새로고침한 뒤 다시 시도해 주세요.') } }) }
+  NET.id = true; NET.adk = ''; $('myid').textContent = cfg.nick; if (q.offline) { NET.lobby = q } advertise(); if (!$('multi').hidden) await openMulti(); if (q.offline) say('로비 서버에 닿지 못했습니다. 방 번호로는 만날 수 있습니다. 로비를 쓰려면 새로고침해 주세요.');
+  if (hallPeers().some(x => name10(x.presence.nk) === cfg.nick)) say('같은 아이디를 쓰는 사람이 있습니다. 친구가 헷갈릴 수 있어요.'); if (NET.want) { const c = NET.want; NET.want = ''; enter(c) }
+}
+function status(q) { const a = q.presence.at; if (!a || typeof a !== 'object') return { t: '로비에 있음', free: true }; const c = String(a.c || ''), n = num(a.n, 1, 1, 4) | 0; return { c: /^\d{4}$/.test(c) ? c : '', n, t: `${n}/4명, ${a.on ? '게임 중' : '방에서 대기 중'}` } }
+function drawRooms() {
+  const ps = hallPeers().sort((a, b) => (a.peer < b.peer ? -1 : 1)), sig = JSON.stringify([!!NET.room, NET.code, NET.inv, ps.map(q => [q.peer, q.presence.nk, q.presence.at])]); ps.forEach(invitedBy); if (sig === NET.sig) return; NET.sig = sig;
+  const row = (q, room) => { const s = status(q), d = document.createElement('div'), t = document.createElement('span'), b = document.createElement('button'); t.textContent = name10(q.presence.nk); t.append(Object.assign(document.createElement('small'), { textContent: s.t })); if (room) { b.textContent = NET.inv?.to === q.peer ? '초대함' : '초대'; b.onclick = () => call(q) } else { b.textContent = s.free ? '같이 하기' : s.c ? '들어가기' : '숨긴 방'; b.disabled = !s.free && (!s.c || s.n > 3); b.onclick = () => meet(q) } d.append(t, b); return d };
+  $('rooms').replaceChildren(...ps.slice(0, 60).map(q => row(q))); $('cnt').textContent = ps.length ? `지금 로비에 있는 사람 ${ps.length}명` : '아직 아무도 없습니다. 친구가 로비에 들어오면 여기에 나옵니다.';
+  const free = NET.room ? ps.filter(q => status(q).free) : []; $('ppl2').replaceChildren(...free.slice(0, 60).map(q => row(q, true))); $('cnt2').textContent = free.length ? '로비에 있는 사람 초대하기' : '';
+}
+function call(q) { NET.inv = { to: q.peer, c: NET.code, k: Date.now() }; advertise(); drawRooms() }
+async function meet(q) { const s = status(q); if (s.c) return enter(s.c); if (!s.free) return say('그 친구는 숨긴 방에 있습니다. 방 번호를 물어보세요.'); await enter(); if (NET.room) call(q) }
+function find(t) { const x = t.trim().toLowerCase(), m = hallPeers().filter(q => name10(q.presence.nk).toLowerCase() === x); if (!x) return say('친구 아이디를 적어 주세요.'); if (m.length > 1) return say('같은 아이디가 여러 명입니다. 아래 목록에서 골라 주세요.'); if (m.length) return meet(m[0]); if (/^\d{4}$/.test(x)) return enter(x); say(`${t.trim()}: 지금 로비에 없습니다. 친구도 로비에 들어와 있어야 합니다.`) }
+const asked = new Set(); let ask = null;
+function invitedBy(q) { const v = q.presence.inv; if (!v || typeof v !== 'object' || v.to !== hallMe() || !/^\d{4}$/.test(String(v.c)) || NET.room || busy || G_.mode !== 'menu') return; const k = q.peer + num(v.k, 0, 0, 1e15); if (asked.has(k)) return; asked.add(k); ask = String(v.c); $('ivt').textContent = `${name10(q.presence.nk)}님의 초대`; if (gcur >= 0) guideOff(); show('invite'); SFX.ding() }
 async function enter(code) {                 // code 가 없으면 새 방
-  if (busy) return; if (!NET.lobby) return say('아직 연결되지 않았습니다. 잠시 뒤 다시 눌러 주세요.'); busy = true; $('mk').disabled = true; audioInit(); cfg.nick = name10($('nick').value); save(); say(code ? '방에 들어가는 중' : '방을 만드는 중');
+  if (busy) return; if (!NET.lobby) return say('아직 연결되지 않았습니다. 잠시 뒤 다시 눌러 주세요.'); busy = true; $('mk').disabled = true; audioInit(); say(code ? '방에 들어가는 중' : '방을 만드는 중');
   try { for (let tries = 0; tries < 4; tries++) { const c = code || String(1000 + Math.random() * 9000 | 0), q = await NET.lobby.join('g-' + c), got = () => peersOf(q).filter(x => !x.sameTab && num(x.presence.o) > 0); for (let i = 0; i < (code ? 25 : 6) && !(code && got().length); i++) await wait(200); if (code) await wait(400); const list = got();
       if (!code && list.length) { await q.leave(); continue } if (list.length > 3) { await q.leave(); say('방이 가득 찼습니다.'); break }
-      NET.o = code && !list.length ? 2 : Math.max(0, ...list.map(x => num(x.presence.o))) + 1; NET.code = c; NET.away = false; NET.room = q; NET.sendT = 0; q.onPeers(() => {}, () => { if (NET.room !== q) return; NET.room = null; if (NET.on) toast('연결이 끊겨 혼자 남았다', 5); else { netLeave(); show('multi'); say('방과 연결이 끊겼습니다.') } }); say(''); lobbyShow(); break } }
+      NET.o = code && !list.length ? 2 : Math.max(0, ...list.map(x => num(x.presence.o))) + 1; NET.code = c; NET.away = false; NET.room = q; NET.sendT = 0; q.onPeers(() => {}, () => { if (NET.room !== q) return; NET.room = null; if (NET.on) toast('연결이 끊겨 혼자 남았다', 5); else { netLeave(); openMulti(); say('방과 연결이 끊겼습니다.') } }); say(''); NET.inv = null; advertise(); lobbyShow(); break } }
   catch (e) { say(e?.code === 'limit_reached' ? '방이 가득 찼습니다.' : e?.code === 'no_route' ? '연결 서버에 닿지 못했습니다. 광고 차단이나 VPN을 끄거나, 와이파이 대신 휴대폰 데이터로 다시 시도해 주세요.' : e?.code === 'not_permitted' ? '이 계정으로는 방에 들어갈 수 없습니다.' : '연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.') } busy = false; $('mk').disabled = false;
 }
 let mfl = 0, lobT = 0; const mfs = () => document.querySelectorAll('#mfloor button').forEach(b => { b.setAttribute('aria-pressed', +b.dataset.d === mfl); b.onclick = () => { mfl = +b.dataset.d; mfs() } }); mfs();
-function lobbyShow() { $('code').textContent = NET.code; lobT = 0; show('lobby') }
-function lobbyDraw(dt) { if (G_.mode !== 'menu' || (lobT -= dt) > 0) return; lobT = .4; const u = $('plist'); u.textContent = ''; const li = (t, o) => { const e = document.createElement('li'); e.style.setProperty('--c', TINT[(o - 1) % 4]); e.textContent = t; u.append(e) }; li(`${name10(cfg.nick)} (나)`, NET.o); for (const m of NET.mates.values()) li(m.nick || '점검원', m.o); $('hostbox').hidden = $('mgo').hidden = !NET.host; const w = NET.room?.roads?.(), alone = !NET.mates.size; $('lnet').textContent = w ? `연결 상태: 중계 서버 ${w.relay}곳, 직접 연결 ${w.direct}명` : ''; $('lwait').textContent = alone ? '친구를 기다리는 중입니다. 들어오면 위에 이름이 나옵니다. 친구가 이미 이 방에 있다면 그 친구에게 게임 화면을 다시 열어 달라고 하세요.' : NET.host ? '혼자서도 출발할 수 있고, 친구는 진행 중에도 들어올 수 있습니다.' : '방장이 출발하기를 기다리는 중입니다.' }
-$('mk').onclick = () => enter(); $('jf').onsubmit = e => { e.preventDefault(); const c = $('jcode').value.trim(); /^\d{4}$/.test(c) ? enter(c) : say('방 번호는 숫자 네 자리입니다.') }; $('mgo').onclick = () => { if (NET.host) { grab(); hostStart(mfl, true) } }; $('lout').onclick = () => { netLeave(); show('multi') }; document.querySelector('[data-home]').onclick = () => show('menu');
+function lobbyShow() { NET.sig = ''; drawRooms(); $('code').textContent = NET.code; lobT = 0; show('lobby') }
+function lobbyDraw(dt) { if (G_.mode !== 'menu' || (lobT -= dt) > 0) return; lobT = .4; const u = $('plist'); u.textContent = ''; const li = (t, o) => { const e = document.createElement('li'); e.style.setProperty('--c', TINT[(o - 1) % 4]); e.textContent = t; u.append(e) }; li(`${name10(cfg.nick)} (나)`, NET.o); for (const m of NET.mates.values()) li(m.nick || '점검원', m.o); $('hostbox').hidden = $('mgo').hidden = $('pvrow').hidden = !NET.host; const w = NET.room?.roads?.(), alone = !NET.mates.size; $('lnet').textContent = w ? `연결 상태: 중계 서버 ${w.relay}곳, 직접 연결 ${w.direct}명` : ''; $('lwait').textContent = alone ? '친구를 기다리는 중입니다. 들어오면 위에 이름이 나옵니다. 친구가 이미 이 방에 있다면 그 친구에게 게임 화면을 다시 열어 달라고 하세요.' : NET.host ? '혼자서도 출발할 수 있고, 친구는 진행 중에도 들어올 수 있습니다.' : '방장이 출발하기를 기다리는 중입니다.' }
+$('mk').onclick = () => enter(); $('jf').onsubmit = e => { e.preventDefault(); find($('jcode').value) }; $('login').onsubmit = e => { e.preventDefault(); login() }; $('pv').onchange = advertise; $('ivy').onclick = async () => { const c = ask; await openMulti(); enter(c) }; $('ivn').onclick = () => openMulti(); $('mgo').onclick = () => { if (NET.host) { grab(); hostStart(mfl, true) } }; $('lout').onclick = () => { netLeave(); openMulti() }; document.querySelector('[data-home]').onclick = () => show('menu');
 SIG.forEach((t, i) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => signal(i); $('sig').append(b) }); $('tsig').addEventListener('pointerdown', e => { e.preventDefault(); $('sig').hidden = !$('sig').hidden });
 
 // ───────── 매 프레임 ─────────
@@ -1068,7 +1094,7 @@ for (const [id, k] of [['ssens', 'sens'], ['svol', 'vol'], ['sgam', 'gam']]) { c
 resize(); await (document.fonts?.ready); menuScene(); $('start').disabled = false; $('start').textContent = '내리기';
 $('bhome').onclick = () => location.href = './';
 $('inv').onclick = async () => { const u = location.href.split('#')[0] + '#' + NET.code; try { await navigator.clipboard.writeText(u); $('inv').textContent = '복사했습니다' } catch { $('inv').textContent = u } setTimeout(() => $('inv').textContent = '초대 링크 복사', 4000) };
-const invited = async () => { const c = location.hash.slice(1); if (!/^\d{4}$/.test(c) || NET.room || G_.mode !== 'menu') return; await openMulti(); $('jcode').value = c; say(`${c}번 방에 초대받았습니다. 이름을 정하고 들어가세요.`) }; addEventListener('hashchange', invited); invited();
+const invited = async () => { const c = location.hash.slice(1); if (!/^\d{4}$/.test(c) || NET.room || G_.mode !== 'menu') return; NET.want = c; await openMulti(); if (NET.id) { NET.want = ''; enter(c) } else say(`${c}번 방에 초대받았습니다. 아이디를 정하고 들어가세요.`) }; addEventListener('hashchange', invited); invited();
 if (location.hash === '#debug') window.dbg = { G_, player, step, draw, startFloor, get L() { return L }, takeFuse, NET, targets, cam, cfg, kill, los, torch, keys, set auto(v) { auto = v } };
 let auto = true, last = performance.now(), slow = 0;
 function frame(now) {

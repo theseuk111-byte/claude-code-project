@@ -6,7 +6,7 @@
 
 - `docs/` 웹사이트. GitHub Pages가 이 폴더를 그대로 보여 줍니다.
   - `index.html` 소개 페이지, `play.html` 게임, `net.js` 함께하기 연결
-  - `vendor/` three.js와 PeerJS (모두 MIT)
+  - `vendor/` three.js, PeerJS, MQTT.js (모두 MIT)
 - `game/index.html` 게임 원본. claude.ai 아티팩트로도 쓰는 판입니다.
 - `build_site.py` 원본에서 `docs/play.html`을 만듭니다.
 
@@ -20,4 +20,9 @@ Settings → Pages에서 Source를 **Deploy from a branch**, 브랜치를 **main
 
 ## 함께하기
 
-플레이어끼리 WebRTC로 직접 연결하며, 서로를 찾을 때 PeerJS의 무료 공개 중개 서버를 씁니다. 같은 방 사람의 브라우저끼리는 서로의 IP 주소가 오갑니다. 회사나 학교망에서는 막힐 수 있습니다. 중개 서버를 직접 운영한다면 `docs/net.js`의 `PEER_OPTIONS`에 주소를 적으세요.
+여러 길을 동시에 열어 하나라도 통하면 만납니다.
+
+- **직접 연결(WebRTC)**: 플레이어의 브라우저끼리 잇습니다. 서로를 찾을 때 PeerJS 공개 서버를 쓰며, 같은 방 사람끼리는 IP 주소가 오갑니다.
+- **중계(MQTT)**: 직접 연결이 막힌 망에서는 공개 중계 서버(EMQX, HiveMQ, Mosquitto)를 거칩니다. 게임 상태와 입력한 이름이 이 서버들을 지나가며 비공개가 아니므로, 이름에 실명이나 개인정보를 쓰지 마세요.
+
+모두 무료 공개 서버라 가끔 느리거나 멈출 수 있습니다. 직접 운영하는 서버는 `docs/net.js`의 `OPT`에 적습니다.

@@ -147,6 +147,7 @@ dl.keys dt{color:var(--mint);font-weight:600}dl.keys dd{margin:0}
 <section id="end" class="screen veil" style="background:#dfe6dcf2;color:#16201a" hidden><h2 id="et"></h2><p id="ed" style="white-space:pre-line"></p><p id="es" class="fine" style="color:#3c4a40"></p><div class="act"><button class="go" id="equit" style="color:#fff">처음으로</button></div></section>
 <section id="fail" class="screen veil" hidden><h2>실행할 수 없습니다</h2><p id="ft"></p></section>
 <script src="vendor/peerjs.min.js"></script>
+<script src="vendor/mqtt.min.js"></script>
 <script src="net.js"></script>
 <script type="module">
 // ───────── 라이브러리 ─────────
@@ -956,16 +957,16 @@ function netLeave() { const q = NET.room; for (const m of NET.mates.values()) m.
 const say = t => $('mmsg').textContent = t, wait = ms => new Promise(f => setTimeout(f, ms)); let busy = false;
 async function openMulti() {
   $('nick').value = cfg.nick; show('multi'); if (NET.lobby) return say(''); say('연결하는 중'); let ok = false; setTimeout(() => ok || say('아직 연결하는 중입니다.'), 6000);
-  let q = null; try { q = await window.claude?.use('room') } catch {} ok = true; if (!q) return say('이 브라우저에서는 함께하기를 쓸 수 없습니다. WebRTC를 지원하는 최신 브라우저로 열어 주세요.');
+  let q = null; try { q = await window.claude?.use('room') } catch {} ok = true; if (!q) return say('이 브라우저에서는 함께하기를 쓸 수 없습니다. 최신 브라우저로 열어 주세요.');
   if (!NET.lobby) { NET.lobby = q; q.onPeers(drawRooms, () => { NET.lobby = null; if (NET.room) toast('연결이 끊겨 혼자 남았다', 5); NET.room = null; say('연결이 끊겼습니다. 새로고침한 뒤 다시 시도해 주세요.') }) } say('');
 }
 function drawRooms() { const w = $('rooms'); w.textContent = ''; const seen = new Set(); for (const q of peersOf(NET.lobby)) { const a = q.presence.open, c = String(a?.c || ''); if (q.sameTab || !/^\d{4}$/.test(c) || seen.has(c)) continue; seen.add(c); const b = document.createElement('button'), n = num(a.n, 1, 1, 4) | 0; b.append(Object.assign(document.createElement('span'), { textContent: `${c}  ${name10(a.nk)}의 방` }), Object.assign(document.createElement('span'), { textContent: `${n}/4 ${a.on ? '진행 중' : '대기 중'}` })); b.disabled = n > 3; b.onclick = () => enter(c); w.append(b) } }
 async function enter(code) {                 // code 가 없으면 새 방
-  if (busy || !NET.lobby) return; busy = true; audioInit(); cfg.nick = name10($('nick').value); save(); say(code ? '방에 들어가는 중' : '방을 만드는 중');
+  if (busy) return; if (!NET.lobby) return say('아직 연결되지 않았습니다. 잠시 뒤 다시 눌러 주세요.'); busy = true; $('mk').disabled = true; audioInit(); cfg.nick = name10($('nick').value); save(); say(code ? '방에 들어가는 중' : '방을 만드는 중');
   try { for (let tries = 0; tries < 4; tries++) { const c = code || String(1000 + Math.random() * 9000 | 0), q = await NET.lobby.join('g-' + c), got = () => peersOf(q).filter(x => !x.sameTab && num(x.presence.o) > 0); for (let i = 0; i < (code ? 45 : 6) && !(code && got().length); i++) await wait(200); if (code) await wait(400); const list = got();
       if (!code && list.length) { await q.leave(); continue } if (code && !list.length) { await q.leave(); say('그 번호의 방이 없습니다.'); break } if (list.length > 3) { await q.leave(); say('방이 가득 찼습니다.'); break }
       NET.o = Math.max(0, ...list.map(x => num(x.presence.o))) + 1; NET.code = c; NET.away = false; NET.room = q; NET.sendT = 0; q.onPeers(() => {}, () => { if (NET.room !== q) return; NET.room = null; if (NET.on) toast('연결이 끊겨 혼자 남았다', 5); else { netLeave(); show('multi'); say('방과 연결이 끊겼습니다.') } }); say(''); lobbyShow(); break } }
-  catch (e) { say(e?.code === 'limit_reached' ? '방이 가득 찼습니다.' : e?.code === 'not_permitted' ? '이 계정으로는 방에 들어갈 수 없습니다.' : '연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.') } busy = false;
+  catch (e) { say(e?.code === 'limit_reached' ? '방이 가득 찼습니다.' : e?.code === 'no_route' ? '연결 서버에 닿지 못했습니다. 광고 차단이나 VPN을 끄거나, 와이파이 대신 휴대폰 데이터로 다시 시도해 주세요.' : e?.code === 'not_permitted' ? '이 계정으로는 방에 들어갈 수 없습니다.' : '연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.') } busy = false; $('mk').disabled = false;
 }
 let mfl = 0, lobT = 0; const mfs = () => document.querySelectorAll('#mfloor button').forEach(b => { b.setAttribute('aria-pressed', +b.dataset.d === mfl); b.onclick = () => { mfl = +b.dataset.d; mfs() } }); mfs();
 function lobbyShow() { $('code').textContent = NET.code; lobT = 0; show('lobby') }

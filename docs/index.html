@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>잔류층</title>
+<meta name="claude:search" content="공포게임 잔류층의 홈페이지. 세 층과 그곳의 엔티티, 협동 플레이, 조작법을 소개하고 게임으로 연결한다. 민트색 벽지와 자줏빛 징두리, 물이 찬 타일 방, 어두운 창고 장면이 화면을 가득 채운다. Backrooms-style horror game landing page.">
+<meta name="description" content="브라우저에서 바로 하는 1인칭 공포게임. 끝없이 이어지는 빈 방에서 퓨즈를 찾아 승강기로 돌아가세요. 혼자 또는 네 명까지 함께.">
+<meta property="og:title" content="잔류층"><meta property="og:description" content="승강기가 없는 층에 섰다. 브라우저에서 바로 하는 1인칭 공포게임."><meta property="og:image" content="img/og.jpg"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;800&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+:root{--mint:#a9c7ae;--wine:#5b2530;--ink:#17110f;--pale:#eef1e4;--g:max(5vw,20px)}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{color-scheme:light;margin:0;background:var(--mint);color:var(--ink);font:17px/1.7 'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;word-break:keep-all;overflow-x:clip}
+h1,h2,h3{font-family:Hahmlet,'Nanum Myeongjo',serif;font-weight:800;line-height:1.12;margin:0}
+h2{font-size:clamp(34px,5vw,52px)}h3{font-size:24px}p{margin:0}img{display:block;max-width:100%}a{color:inherit}
+:focus-visible{outline:3px solid #ff9a2e;outline-offset:3px}
+nav{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:clamp(14px,3vw,30px);padding:0 var(--g);height:60px;background:var(--wine);color:var(--pale)}
+nav a{text-decoration:none;font-size:16px;line-height:44px}nav a:hover{text-decoration:underline;text-underline-offset:6px}nav b{font:800 23px/1 Hahmlet,serif;margin-right:auto}
+.btn{display:inline-block;background:var(--wine);color:var(--pale);text-decoration:none;font-weight:600;font-size:18px;line-height:54px;padding:0 32px;border-radius:3px}
+.btn:hover{background:#7a3242}nav .btn{background:var(--mint);color:var(--ink);font-size:16px;line-height:40px;padding:0 18px}nav .btn:hover{background:#c5dcc8;text-decoration:none}
+header{position:relative;min-height:min(86vh,820px);display:flex;align-items:flex-end;color:#fff;background:#1c1512 url(img/hero.jpg) 62% 40%/cover}
+header::before{content:"";position:absolute;inset:0;background:linear-gradient(78deg,#0d0808e6 4%,#0d080899 38%,#0d080800 68%)}
+header div{position:relative;padding:40px var(--g) 60px;max-width:660px}
+header h1{font-size:clamp(76px,14vw,156px);line-height:1}header p{font-size:19px;margin:18px 0 28px;max-width:440px}header small{display:block;margin-top:14px;font-size:15px;color:#e2ddd0}
+header .btn{background:var(--mint);color:var(--ink)}header .btn:hover{background:#c5dcc8}
+.how{padding:clamp(48px,7vw,96px) var(--g);display:grid;grid-template-columns:5fr 7fr;gap:28px 6vw;max-width:1320px;margin:auto}
+.how>p{font-size:20px;align-self:end}
+.how ol{grid-column:1/-1;list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);border-top:3px solid var(--wine)}
+.how li{padding:20px 24px 0 0}.how li+li{padding-left:24px;border-left:1px solid #5b253055}
+.fl{position:relative;color:#fff;background:#000}
+.fl img{width:100%;height:min(92vh,56.25vw);min-height:560px;object-fit:cover}
+.fl::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--s) 0,var(--s2) 40%,#0000 68%)}
+.fl>div{position:absolute;z-index:1;inset:0;padding:0 var(--g);display:flex;flex-direction:column;justify-content:center;gap:16px}
+.fl>div>*{max-width:430px}
+.sign{align-self:flex-start;background:#140b05;color:#ffa23c;font-weight:600;font-size:18px;line-height:1;padding:12px 18px;border:3px solid #77776e}
+.fl dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 16px}.fl dt{font-weight:600;color:var(--a)}.fl dd{margin:0}
+.co{background:var(--wine);color:var(--pale);padding:clamp(48px,7vw,96px) var(--g)}
+.co>div{max-width:1240px;margin:auto;display:grid;grid-template-columns:1fr 1fr;gap:36px 6vw}
+.co ul{list-style:none;margin:0;padding:0;font-size:18px}.co li{padding:14px 0;border-top:1px solid #eef1e444}.co li b{color:var(--mint)}
+.co .btn{background:var(--mint);color:var(--ink);margin-top:26px}.co .btn:hover{background:#c5dcc8}
+form{display:flex;gap:10px;margin-top:24px;max-width:380px;flex-wrap:wrap}form input{flex:1;font:inherit;height:54px;padding:0 16px;border:1px solid #eef1e477;border-radius:3px;background:#3f1821;color:#fff}form input::placeholder{color:#dcc}form button{font:600 17px 'IBM Plex Sans KR',sans-serif;height:54px;padding:0 22px;border:1px solid var(--mint);border-radius:3px;background:none;color:var(--mint);cursor:pointer}form p{flex-basis:100%;color:#ffcf6b;font-size:15px}
+.key{padding:clamp(48px,7vw,96px) var(--g);max-width:1320px;margin:auto;display:grid;grid-template-columns:7fr 5fr;gap:40px 6vw}
+.key h2{margin-bottom:22px}.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px 26px;margin:0}
+.keys div{display:flex;gap:14px;align-items:center}.keys dt{flex:none;min-width:58px;text-align:center;background:var(--pale);border-bottom:4px solid #6f8f76;border-radius:5px;font-weight:600;line-height:40px;padding:0 12px}.keys dd{margin:0}
+.key ul{margin:0;padding:0;list-style:none}.key li{padding:12px 0;border-top:1px solid #17110f44}
+footer{background:var(--ink);color:#d9dccf;padding:44px var(--g);display:flex;flex-wrap:wrap;gap:18px 40px;align-items:center;font-size:15px}footer b{font:800 28px/1 Hahmlet,serif;color:#fff}footer p{flex:1 1 300px}
+@media(max-width:760px){nav a:not(.btn){display:none}header{background-position:72% 0}header::before{background:linear-gradient(0deg,#0d0808f2 12%,#0d080899 50%,#0d080811)}
+.how,.co>div,.key{grid-template-columns:minmax(0,1fr)}.how ol{grid-template-columns:minmax(0,1fr)}.how li,.how li+li{padding:16px 0;border-left:0;border-bottom:1px solid #5b253055}
+.fl img{height:300px;min-height:0;object-position:74% 50%}.fl::after{display:none}.fl{background:var(--s)}.fl>div{position:static;padding-block:28px 44px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<nav aria-label="주 메뉴"><b>잔류층</b><a href="#floors">층 안내</a><a href="#together">함께하기</a><a href="#controls">조작법</a><a class="btn" href="play.html">플레이</a></nav>
+<header><div><h1>잔류층</h1><p>승강기가 없는 층에 섰다. 끝없이 이어지는 빈 방에서 퓨즈를 찾아, 들어온 문으로 돌아가라.</p><a class="btn" href="play.html">지금 내리기</a><small>설치 없이 브라우저에서. 혼자 또는 네 명까지.</small></div></header>
+<main>
+<section class="how"><h2>퓨즈를 뽑고,<br>돌아온다</h2><p>규칙은 단순합니다. 다만 층마다 남아 있는 것이 다르고, 그것이 당신을 알아채는 방식도 다릅니다. 앞 층에서 살아남은 습관이 다음 층에서는 당신을 들키게 합니다.</p>
+<ol><li><h3>찾는다</h3>주황색 불빛과 낮은 전기음이 퓨즈함의 위치를 알려 줍니다. 미로는 매번 새로 만들어집니다.</li><li><h3>숨긴다</h3>발소리, 시선, 손전등. 무엇을 감춰야 하는지는 그 층에 무엇이 있느냐에 달렸습니다.</li><li><h3>돌아간다</h3>마지막 퓨즈를 뽑는 순간 불이 나갑니다. 멀리서 들리는 승강기 종소리를 따라가세요.</li></ol></section>
+<section id="floors" aria-label="층 안내">
+<article class="fl" style="--s:#1b0d10;--s2:#1b0d10b0;--a:#a9c7ae"><img src="img/floor1.jpg" width="1400" height="787" alt="민트색 벽지와 자줏빛 징두리의 넓은 대기실, 나팔처럼 벌어진 머리를 한 마른 형체"><div><span class="sign">대기층</span><h2>나팔 머리</h2><p>번호가 불릴 때까지 앉아 계십시오. 눈은 없지만 벽 너머의 발소리까지 듣습니다.</p><dl><dt>알아채는 것</dt><dd>소리</dd><dt>살아남기</dt><dd>앉아서 걷거나, 완전히 멈춘다</dd></dl></div></article>
+<article class="fl" style="--s:#06191c;--s2:#06191cb0;--a:#8fd6d2"><img src="img/floor2.jpg" width="1400" height="787" loading="lazy" alt="물이 얕게 고인 타일 목욕탕, 한 팔을 든 채 멈춘 타일로 된 사람"><div><span class="sign">목욕층</span><h2>타일 사람</h2><p>물기를 닦고 들어오십시오. 벽에서 떨어져 나온 셋이 기다립니다. 보고 있는 동안에는 움직이지 않습니다.</p><dl><dt>알아채는 것</dt><dd>돌린 시선</dd><dt>살아남기</dt><dd>눈을 떼지 않고 물러난다. 정전되면 비춘다</dd></dl></div></article>
+<article class="fl" style="--s:#0c0705;--s2:#0c0705a0;--a:#ffa25c"><img src="img/floor3.jpg" width="1400" height="787" loading="lazy" alt="어두운 창고, 전등갓을 머리로 쓴 키 큰 형체가 손전등 빛 속에 서 있다"><div><span class="sign">보관층</span><h2>갓</h2><p>맡긴 물건은 돌려드리지 않습니다. 지나간 자리마다 등이 꺼지고, 손전등을 켠 사람 쪽으로 갓이 밝아집니다.</p><dl><dt>알아채는 것</dt><dd>빛</dd><dt>살아남기</dt><dd>불을 끄고 옆으로 비켜선다</dd></dl></div></article>
+</section>
+<section class="co" id="together"><div><div><h2>함께 내려도 된다</h2><p style="margin-top:18px">방을 만들고 초대 링크를 보내면 끝입니다. 가입은 없습니다. 게임 중에도 들어올 수 있습니다.</p><a class="btn" href="play.html">방 만들러 가기</a>
+<form id="jf"><input id="code" inputmode="numeric" maxlength="4" placeholder="방 번호 네 자리" aria-label="방 번호" autocomplete="off"><button>들어가기</button><p id="msg" role="status" hidden>숫자 네 자리를 입력해 주세요.</p></form></div>
+<ul><li><b>동료의 발소리도 들린다.</b> 한 명이 뛰면 모두가 위험해집니다.</li><li><b>한 명만 보고 있어도 멈춘다.</b> 타일 사람 앞에서는 번갈아 뒤를 맡으세요.</li><li><b>쓰러지면 일으킬 수 있다.</b> 붙잡힌 동료의 손을 끝까지 잡아야 합니다.</li><li><b>모두 타야 움직인다.</b> 서 있는 사람을 두고 떠날 수는 없습니다.</li></ul></div></section>
+<section class="key" id="controls"><div><h2>조작법</h2><dl class="keys"><div><dt>WASD</dt><dd>이동</dd></div><div><dt>Shift</dt><dd>달리기</dd></div><div><dt>C</dt><dd>앉기</dd></div><div><dt>F</dt><dd>손전등</dd></div><div><dt>E</dt><dd>줍기, 숨기, 일으키기</dd></div><div><dt>G</dt><dd>태엽 시계로 유인</dd></div><div><dt>M</dt><dd>약도</dd></div><div><dt>1–4</dt><dd>동료에게 신호</dd></div></dl></div>
+<div><h2>내리기 전에</h2><ul><li>이어폰을 권합니다. 소리의 방향이 곧 단서입니다.</li><li>갑작스러운 큰 소리와 깜박이는 빛이 나옵니다. 설정에서 번쩍임을 줄일 수 있습니다.</li><li>휴대폰과 태블릿에서는 화면 버튼으로 조작합니다.</li><li>WebGL 2를 지원하는 최신 브라우저가 필요합니다.</li></ul></div></section>
+</main>
+<footer><b>잔류층</b><p>벽 너머에서 소리가 나면, 일단 멈추세요.</p><a class="btn" href="play.html">지금 내리기</a></footer>
+<script>
+document.getElementById('jf').onsubmit = e => { e.preventDefault(); const c = document.getElementById('code').value.trim(); if (/^\d{4}$/.test(c)) location.href = 'play.html#' + c; else document.getElementById('msg').hidden = false };
+</script>
+</body>
+</html>

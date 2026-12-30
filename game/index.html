@@ -71,7 +71,7 @@ dl.keys dt{color:var(--mint);font-weight:600}dl.keys dd{margin:0}
 #plist{list-style:none;padding:0;margin:14px 0;display:grid;gap:4px;font-size:18px}
 #guide{background:linear-gradient(90deg,#070b09f2 0%,#070b09d0 44%,#070b0900 78%)}
 #guide>*{max-width:470px}#guide h2{font-size:40px;margin:20px 0 6px}#guide dl{margin:14px 0 6px}#gl{margin:0;padding:0;list-style:none}#gl li{padding:8px 0;border-top:1px solid #e9eee22e}
-#jobs{background:linear-gradient(90deg,#070b09f2 0%,#070b09c8 44%,#070b0900 78%)}#jobs>*{max-width:470px}#jobs h2{font-size:40px;margin:20px 0 6px}
+#ncoin.up{color:#ffcf6b}#jcoin{color:#ffcf6b;font-weight:600;margin:0}#jtab button small{display:block;font-size:13px;opacity:.8;font-weight:400}#jok:disabled{opacity:.6;cursor:default}#jobs{background:linear-gradient(90deg,#070b09f2 0%,#070b09c8 44%,#070b0900 78%)}#jobs>*{max-width:470px}#jobs h2{font-size:40px;margin:20px 0 6px}
 .seg.grid{display:grid;grid-template-columns:repeat(3,1fr);max-width:470px}.seg.grid button{margin:0 0 -1px -1px}
 #jp{margin:12px 0 0;padding:0;list-style:none}#jp li{padding:8px 0;border-top:1px solid #e9eee22e}
 #hubbar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:13;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:min(96vw,760px)}
@@ -99,7 +99,7 @@ dl.keys dt{color:var(--mint);font-weight:600}dl.keys dd{margin:0}
 <canvas id="view"></canvas>
 <div id="hud" hidden>
   <div id="goal"><b id="gname"></b><span id="gtext"></span><div id="fuses"></div></div>
-  <div id="stat"><span>체력</span><u><b id="bst"></b></u><span>전지</span><u><b id="bba"></b></u><span>소음</span><u><b id="bno"></b></u><span>시계</span><span id="nclk">0</span></div>
+  <div id="stat"><span>체력</span><u><b id="bst"></b></u><span>전지</span><u><b id="bba"></b></u><span>소음</span><u><b id="bno"></b></u><span>시계</span><span id="nclk">0</span><span>코인</span><span id="ncoin">0</span></div>
   <div id="slats" hidden></div><div id="ring" hidden></div><div id="dot"></div><div id="prompt"></div><div id="toast" role="status"></div>
   <div id="mates"></div><div id="sig" hidden></div>
   <canvas id="map" width="1000" height="1000" hidden></canvas>
@@ -145,9 +145,11 @@ dl.keys dt{color:var(--mint);font-weight:600}dl.keys dd{margin:0}
   <div class="act"><button class="go" id="mgo">함께 출발</button><claude-share><button id="inv">친구에게 공유</button></claude-share><button id="lwalk">로비 둘러보기</button><button id="lout">방 나가기</button></div>
   <p class="fine">친구가 로비에서 내 아이디를 치면 이 방으로 들어옵니다. 방 번호를 알려 줘도 됩니다.</p></section>
 <section id="jobs" class="screen" hidden>
+  <p id="jcoin" role="status"></p>
   <div class="seg grid" id="jtab" role="group" aria-label="직업"></div>
   <h2 id="jn"></h2><p id="jd" style="margin:0"></p><ul id="jp"></ul>
-  <div class="act"><button class="go" id="jok">이 직업으로</button></div></section>
+  <div class="act"><button class="go" id="jok">이 직업으로</button><button id="jback">닫기</button></div>
+  <p class="fine">코인은 층에서 줍거나, 퓨즈를 뽑고 층을 올라가면 받습니다. 붙잡혀도 잃지 않습니다.</p></section>
 <section id="choice" class="screen" hidden><h2 id="ct">승강기가 멈췄다</h2><p id="cd" style="white-space:pre-line"></p><div class="act"><button class="go" id="copen">문을 연다</button><button id="cpull">퓨즈를 뽑는다</button></div></section>
 <section id="guide" class="screen" hidden>
   <div class="seg" id="gtab" role="group" aria-label="괴물"></div>
@@ -190,7 +192,7 @@ const pick = a => a[Math.floor(rnd() * a.length)];
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a };
 
 // ───────── 저장되는 설정 ─────────
-const cfg = { nick: '', sens: 100, vol: 80, gam: 100, safe: matchMedia('(prefers-reduced-motion:reduce)').matches, diff: 1, floor: 0, notes: [], job: 0, ends: [] };
+const cfg = { nick: '', sens: 100, vol: 80, gam: 100, safe: matchMedia('(prefers-reduced-motion:reduce)').matches, diff: 1, floor: 0, notes: [], job: 0, ends: [], coins: 0, own: null };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem('zanryu') || '{}')) } catch {}
 const save = () => { try { localStorage.setItem('zanryu', JSON.stringify(cfg)) } catch {} };
 
@@ -218,14 +220,18 @@ const TH = {                                 // 벽지별 크기와 색
   lobby: { u: [1.7, 3.4], fl: 'terrazzo', fu: 3, ce: 'ceil', cc: 0xf0e8d6, base: 0x3b2f24, trim: 0xa98a50, refl: 0xc9bfa4, lock: 0x4c6a63, door: 0x6d4636, sign: '#dcd8c6' }
 };
 const JOBS = [
-  { n: '전기공', d: '손이 빠르다. 퓨즈를 절반의 시간에 뽑는다.', p: ['퓨즈 뽑는 시간 1.3초에서 0.65초', '뽑는 소리 9m에서 5m'] },
-  { n: '구조사', d: '붙잡혀도 한 번은 뿌리치고, 쓰러진 동료를 금방 일으킨다.', p: ['층마다 한 번 붙잡혀도 풀려난다', '일으키는 시간 2.4초에서 0.8초'] },
-  { n: '길잡이', d: '길을 기억하는 사람. 가장 가까운 퓨즈함을 안다.', p: ['약도에 가장 가까운 퓨즈함이 늘 보인다', '약도가 한 칸 더 넓게 그려진다'] },
-  { n: '청소부', d: '아무도 청소부의 발소리를 듣지 못한다.', p: ['발소리 거리 40% 감소', '사물함을 소리 없이 여닫는다'] },
-  { n: '배달원', d: '늦은 적이 없다. 오래 달리고 조금 더 빠르다.', p: ['달리기 체력 소모 절반', '달리기 속도 6% 증가'] },
-  { n: '경비원', d: '밤새 불을 들고 다녔다. 손전등이 멀리 오래 간다.', p: ['전지 소모 절반, 더 밝고 멀리', '대역을 절반의 시간에 쫓아낸다'] }
+  { n: '전기공', c: 0, d: '손이 빠르다. 퓨즈를 절반의 시간에 뽑는다.', p: ['퓨즈 뽑는 시간 1.3초에서 0.65초', '뽑는 소리 9m에서 5m'] },
+  { n: '구조사', c: 180, d: '붙잡혀도 한 번은 뿌리치고, 쓰러진 동료를 금방 일으킨다.', p: ['층마다 한 번 붙잡혀도 풀려난다', '일으키는 시간 2.4초에서 0.8초'] },
+  { n: '길잡이', c: 60, d: '길을 기억하는 사람. 가장 가까운 퓨즈함을 안다.', p: ['약도에 가장 가까운 퓨즈함이 늘 보인다', '약도가 한 칸 더 넓게 그려진다'] },
+  { n: '청소부', c: 90, d: '아무도 청소부의 발소리를 듣지 못한다.', p: ['발소리 거리 40% 감소', '사물함을 소리 없이 여닫는다'] },
+  { n: '배달원', c: 90, d: '늦은 적이 없다. 오래 달리고 조금 더 빠르다.', p: ['달리기 체력 소모 절반', '달리기 속도 6% 증가'] },
+  { n: '경비원', c: 120, d: '밤새 불을 들고 다녔다. 손전등이 멀리 오래 간다.', p: ['전지 소모 절반, 더 밝고 멀리', '대역을 절반의 시간에 쫓아낸다'] }
 ];
 const job = n => JOBS[cfg.job]?.n === n;
+// 코인: 게임 안에서만 줍고 쓴다. 전에 고른 직업은 그대로 가진 것으로 친다
+if (!JOBS[cfg.job]) cfg.job = 0; cfg.coins = Math.max(0, cfg.coins | 0); cfg.own = [...new Set([0, ...(Array.isArray(cfg.own) ? cfg.own : [cfg.job])])].filter(i => JOBS[i]); if (!cfg.own.includes(cfg.job)) cfg.job = 0;
+const PAY = { coin: 2, fuse: 3, floor: i => 10 + i * 3, end: 40, newEnd: 60 };
+function earn(n) { cfg.coins += n; save(); jobLabel(); const e = $('ncoin'); e.textContent = `${cfg.coins} (+${n})`; e.classList.add('up'); clearTimeout(earn.t); earn.t = setTimeout(() => { e.textContent = cfg.coins; e.classList.remove('up') }, 1600); return n }
 const NOTES = [
   ['대기표 뒷면', '내 번호는 41번이다. 전광판은 40에서 멈춘 지 이틀째다.\n\n머리가 나팔처럼 생긴 것이 의자 사이를 돌아다닌다. 눈이 없다. 내가 숨을 참으면 그냥 지나간다. 앞자리 사람은 뛰었다.'],
   ['접수 직원의 메모', '태엽 시계를 책상에 두고 오면 그것은 시계 쪽으로 간다.\n\n시계가 멈추기 전까지 스무 걸음은 벌 수 있다. 앉아서 걸으면 카펫이 소리를 먹는다.'],
@@ -673,6 +679,7 @@ function furnish(l, F, prop, metal) {
   drop('clock', 3, makeClock);
   const nt = NOTES.slice(l.fi * 3, l.fi * 3 + 3); drop('note', 3, i => { const g = new THREE.Group(), m = part(g, G.box, 0xd9d2ba, [.24, .006, .32], [0, .01, 0], [0, 0, 0], 0x4a4636); g.add(m); return g });
   l.items.filter(o => o.type === 'note').forEach(o => o.note = l.fi * 3 + o.i);
+  drop('coin', 8, () => { const g = new THREE.Group(); part(g, G.cyl, 0xd9a834, [.17, .022, .17], [0, 0, 0], [Math.PI / 2, 0, 0], 0x7a4c08); part(g, G.cyl, 0x8a6418, [.12, .028, .12], [0, 0, 0], [Math.PI / 2, 0, 0], 0x3a2404); part(g, G.box, 0xf0c65a, [.026, .075, .034], [0, 0, 0], [0, 0, 0], 0x8a5a10); return g }, .42);
 }
 function furnishHub(l, F, prop, metal) {      // 승강기 앞 로비. 함께하기의 대기 공간이자 마지막 장면
   const N = l.N, W = N * S, X = (l.ex + .5) * S, B = (bag, geo, x, y, z, a, b, c, col, rx = 0, ry = 0, rz = 0) => bag.add(geo, mtx(x, y, z, a, b, c, rx, ry, rz), col), dawn = F.hub === 2; l.spots = [];
@@ -1024,11 +1031,11 @@ function startFloor(i, net) {
   timers = []; G_.floor = i; G_.world = false; G_.wait = null; fade(1); if (net) netFloor(net); G_.diff = net ? net.d : cfg.diff; build(i, net ? net.seed : Math.random() * 1e9 | 0); Object.assign(G_, { mode: 'ride', got: 0, exitOpen: false, black: 0, nextBlack: 32, grace: [30, 18, 10][G_.diff], shock: 0, hold: 0, scare: 26, all: 1 });
   Object.assign(player, { x: L.cabX, z: 1.35, yaw: Math.PI, pitch: 0, vx: 0, vz: 0, sta: 100, bat: Math.max(player.bat, 70), light: !!L.F.dark, crouch: false, hide: null, clocks: Math.max(1, player.clocks) });
   if (net) { player.x += [0, -.7, .7, 0][NET.o % 4]; player.z += [0, .3, .3, .8][NET.o % 4]; G_.slip = false; spawn(net.n > 2 && i !== 1 ? [...L.F.ents, 'listener'] : L.F.ents) } else { G_.slip = false; spawn(L.F.ents) } goals(); show(null); $('slats').hidden = true; scareL.intensity = 0; if (!net && cfg.floor < i) cfg.floor = i; save();
-  const c = $('card'); c.children[0].textContent = L.F.name; c.children[1].textContent = `${levelOf(i)}. ${L.F.sub}`; SFX.motor();
+  const c = $('card'); c.children[0].textContent = L.F.name; c.children[1].textContent = `${levelOf(i)}. ${L.F.sub}` + (G_.paid ? ` 코인 +${G_.paid}` : ''); G_.paid = 0; SFX.motor();
   later(.3, () => fade(0)); later(.8, () => c.classList.add('on')); later(3.4, () => { c.classList.remove('on'); SFX.ding(); }); later(4, () => { L.doorT = 1; SFX.door({ x: L.cabX, z: 2.8 }); G_.world = true; G_.mode = 'play'; show(null); goals() }); later(7.5, () => toast(coarse ? L.F.tip : i ? L.F.tip : 'F 손전등, C 앉기, Shift 달리기, M 약도')); if (!i) later(13, () => toast(L.F.tip, 5));
 }
 function leave() {
-  if (MP() && player.z > 2.6) { player.x = L.cabX; player.z = 1.4; player.hide = null } NET.lv = 1; NET.dn = 0; P.red.value = scareL.intensity = 0; G_.world = false; G_.mode = 'ride'; $('slats').hidden = true; show(null); L.doorT = 0; SFX.door({ x: L.cabX, z: 2.8 }); later(1.6, () => SFX.motor()); later(2.6, () => fade(1));
+  if (MP() && player.z > 2.6) { player.x = L.cabX; player.z = 1.4; player.hide = null } G_.paid = earn(PAY.floor(G_.floor)); NET.lv = 1; NET.dn = 0; P.red.value = scareL.intensity = 0; G_.world = false; G_.mode = 'ride'; $('slats').hidden = true; show(null); L.doorT = 0; SFX.door({ x: L.cabX, z: 2.8 }); later(1.6, () => SFX.motor()); later(2.6, () => fade(1));
   later(3.8, () => G_.floor >= LAST ? finale() : MP() ? G_.wait = G_.floor + 1 : startFloor(G_.floor + 1));
 }
 const ENDS = [
@@ -1064,8 +1071,8 @@ function cutStep(dt) {
   for (const f of G_.cast) folkStep(f, dt); G_.cutF?.(t, dt); if (t > G_.cutEnd) endScreen(G_.end);
 }
 function endScreen(e) {
-  const n = notesRead(), mp = !!NET.room; G_.mode = 'end'; document.exitPointerLock?.(); if (!cfg.ends.includes(e)) cfg.ends.push(e); if (!mp) cfg.floor = 0; save(); scareL.intensity = 0;
-  $('et').textContent = ENDS[e][0]; $('ed').textContent = ENDS[e][1]; const m = G_.time / 60 | 0; $('es').textContent = `걸린 시간 ${m}분 ${G_.time % 60 | 0}초, 붙잡힌 횟수 ${G_.deaths}, 읽은 쪽지 ${n}/${NOTES.length}`; $('eh').textContent = `본 엔딩 ${cfg.ends.length}/${ENDS.length}: ${cfg.ends.map(i => ENDS[i][0]).join(', ')}. 고른 문과 읽은 쪽지, 붙잡힌 횟수에 따라 달라집니다.`; $('equit').textContent = mp ? '로비로' : '처음으로'; show('end'); fade(0); setTimeout(() => $('fade').style.background = '#000', 1000); setTimeout(() => { if (G_.mode === 'end') NET.on = false }, 6000);
+  const n = notesRead(), mp = !!NET.room; G_.mode = 'end'; document.exitPointerLock?.(); const got = earn(PAY.end + (cfg.ends.includes(e) ? 0 : PAY.newEnd)); G_.paid = 0; if (!cfg.ends.includes(e)) cfg.ends.push(e); jobLabel(); if (!mp) cfg.floor = 0; save(); scareL.intensity = 0;
+  $('et').textContent = ENDS[e][0]; $('ed').textContent = ENDS[e][1]; const m = G_.time / 60 | 0; $('es').textContent = `걸린 시간 ${m}분 ${G_.time % 60 | 0}초, 붙잡힌 횟수 ${G_.deaths}, 읽은 쪽지 ${n}/${NOTES.length}, 받은 코인 ${got} (모두 ${cfg.coins})`; $('eh').textContent = `본 엔딩 ${cfg.ends.length}/${ENDS.length}: ${cfg.ends.map(i => ENDS[i][0]).join(', ')}. 고른 문과 읽은 쪽지, 붙잡힌 횟수에 따라 달라집니다.`; $('equit').textContent = mp ? '로비로' : '처음으로'; show('end'); fade(0); setTimeout(() => $('fade').style.background = '#000', 1000); setTimeout(() => { if (G_.mode === 'end') NET.on = false }, 6000);
 }
 $('copen').onclick = () => choose(false); $('cpull').onclick = () => choose(true); canvas.addEventListener('pointerdown', () => { if (G_.mode === 'cut' && G_.cutT > 3 && coarse) G_.cutT = 99 });
 function slip(e) { if (!job('구조사') || G_.slip) return false; G_.slip = true; NET.imm = 4; e.rest(); G_.shock = 1.4; G_.black = Math.max(G_.black, .25); SFX.stab(); SFX.fuse(); toast('팔을 뿌리쳤다. 이 층에서 두 번은 없다', 4); return true }
@@ -1130,10 +1137,11 @@ function drawMap() {
 
 // ───────── 상호작용 ─────────
 function interact(dt) {
-  const p = player; let best = null, bs = .72; const el = $('prompt'), k = coarse ? '' : 'E  ';
+  const p = player; for (const i of L.items) if (i.type === 'coin' && !i.done) { i.g.rotation.y += dt * 2.4; if (!p.hide && Math.hypot(i.x - p.x, i.z - p.z) < .8) { NET.tk.add(L.items.indexOf(i)); takeCoin(i) } }
+  let best = null, bs = .72; const el = $('prompt'), k = coarse ? '' : 'E  ';
   if (p.hide) { el.textContent = k + '나가기'; $('dot').className = ''; $('ring').hidden = true; if (usePress) { SFX.locker(); if (!job('청소부')) emit(p.x, p.z, 5); p.x = p.hide.x + p.hide.nx * .95; p.z = p.hide.z + p.hide.nz * .95; p.hide = null; $('slats').hidden = true } usePress = false; return }
   const cp = Math.cos(p.pitch), f = [-Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp];
-  for (const i of [...L.items, ...fallen()]) { if (i.done) continue; const dx = i.x - p.x, dy = i.y - p.eye, dz = i.z - p.z, d = Math.hypot(dx, dy, dz); if (d > 2.3 || Math.hypot(dx, dz) > 1.9) continue; const a = (dx * f[0] + dy * f[1] + dz * f[2]) / d, s = a - d * .04; if (s > bs) { bs = s; best = i } }
+  for (const i of [...L.items, ...fallen()]) { if (i.done || i.type === 'coin') continue; const dx = i.x - p.x, dy = i.y - p.eye, dz = i.z - p.z, d = Math.hypot(dx, dy, dz); if (d > 2.3 || Math.hypot(dx, dz) > 1.9) continue; const a = (dx * f[0] + dy * f[1] + dz * f[2]) / d, s = a - d * .04; if (s > bs) { bs = s; best = i } }
   $('dot').className = best ? 'on' : ''; el.textContent = best ? k + { fuse: '길게 눌러 퓨즈 뽑기', locker: '숨기', battery: '전지 줍기', clock: '태엽 시계 줍기', note: '쪽지 읽기', mate: '길게 눌러 일으키기' }[best.type] : '';
   const need = best?.type === 'mate' ? (job('구조사') ? .8 : 2.4) : job('전기공') ? .65 : 1.3; if ((best?.type === 'fuse' || best?.type === 'mate') && useDown) { G_.hold += dt; if (Math.random() < dt * 9) hit({ f: 2500, t: .04, v: .15 }); emit(p.x, p.z, 3); $('ring').hidden = false; $('ring').style.background = `conic-gradient(#ffcf6b ${G_.hold / need * 360}deg,#fff3 0)`; if (G_.hold > need) { if (best.type === 'mate') raise(best.m); else takeFuse(best) } } else { G_.hold = 0; $('ring').hidden = true }
   if (usePress && best && best.type === 'locker' && [...NET.mates.values()].some(m => m.here && m.hide && Math.hypot(m.x - best.p.x, m.z - best.p.z) < .8)) { toast('안에 누가 있다', 2); usePress = false }
@@ -1142,9 +1150,10 @@ function interact(dt) {
     else { best.done = true; best.g.visible = false; NET.tk.add(L.items.indexOf(best)); if (t === 'note') { usePress = false; return openNote(best.note) } SFX.pick(); if (t === 'battery') { p.bat = Math.min(100, p.bat + 45); toast('전지를 갈아 끼웠다', 2) } else { p.clocks++; toast('G로 놓으면 3초 뒤에 울린다', 3) } } }
   usePress = false;
 }
+function takeCoin(i) { i.done = true; i.g.visible = false; if (G_.world) { earn(PAY.coin); hit({ tone: 1, type: 'triangle', f: 1240, to: 1260, t: .09, v: .12 }); hit({ tone: 1, type: 'triangle', f: 1660, to: 1670, t: .22, v: .12, delay: .07 }) } }
 function takeFuse(i, by) {
   NET.tk.add(L.items.indexOf(i));
-  i.done = true; i.fuse.visible = false; i.lamp.material.color.setRGB(.05, .02, .01); G_.got++; if (!by) { G_.hold = 0; SFX.fuse(); emit(player.x, player.z, job('전기공') ? 5 : 9) } else hit({ f: 1800, t: .3, v: .4, at: i, q: .5 }); G_.grace = Math.min(G_.grace, 2);
+  i.done = true; if (G_.world) earn(PAY.fuse); i.fuse.visible = false; i.lamp.material.color.setRGB(.05, .02, .01); G_.got++; if (!by) { G_.hold = 0; SFX.fuse(); emit(player.x, player.z, job('전기공') ? 5 : 9) } else hit({ f: 1800, t: .3, v: .4, at: i, q: .5 }); G_.grace = Math.min(G_.grace, 2);
   if (G_.got >= L.F.fuses) { G_.exitOpen = true; G_.black = 3.2; SFX.dark(); toast('불이 나갔다. 멀리서 승강기 종소리가 들린다', 5); L.ents.forEach(e => { if (e.kind !== 'tiler') { e.goal = null; e.state = 'roam' } }) } else toast(by ? `${by}: 퓨즈를 찾았다` : ['하나 더 가까워졌다', '벽 안쪽에서 무언가 자리를 옮겼다', '퓨즈가 아직 따뜻하다', '방금 누가 이름을 불렀나'][G_.got % 4], 3); goals();
 }
 
@@ -1194,7 +1203,7 @@ class Mate {
   read(q) {                                  // 남이 보낸 값이므로 모두 걸러서 쓴다
     const a = q.presence, v = arr(a.p), f = num(v[4], 0, 0, 255) | 0; this.o = num(a.o, 1, 1, 1e6) | 0; this.nick = name10(a.nk); this.job = num(a.jb, 0, 0, 5) | 0; this.run = num(a.r, 0, 0, 1e9); this.here = NET.on && this.run === NET.run && v.length > 4; this.dress(); if (!this.here) return;
     this.nx = num(v[0], this.x, 0, L.N * S); this.nz = num(v[1], this.z, 0, L.N * S); this.nyaw = num(v[2]); this.pitch = num(v[3], 0, -1.5, 1.5); this.fov = num(v[5], .8, .2, 1.4); this.light = !!(f & 1); this.crouch = !!(f & 2); this.hide = !!(f & 4); this.down = !!(f & 8); this.immune = !!(f & 16); this.aw = !!a.aw; this.dc = num(a.dc, 0, 0, 1e6);
-    for (const i of arr(a.tk).slice(0, 80)) { const it = L.items[i]; if (!it || it.done || !Number.isInteger(i) || it.type === 'locker') continue; if (it.type === 'fuse') takeFuse(it, this.nick); else { it.done = true; it.g.visible = false; NET.tk.add(i); if (it.type === 'note') { G_.mnotes.add(it.note); toast(`${this.nick}: 쪽지를 읽었다`, 2.5) } } }
+    for (const i of arr(a.tk).slice(0, 80)) { const it = L.items[i]; if (!it || it.done || !Number.isInteger(i) || it.type === 'locker') continue; if (it.type === 'fuse') takeFuse(it, this.nick); else if (it.type === 'coin') { takeCoin(it); NET.tk.add(i) } else { it.done = true; it.g.visible = false; NET.tk.add(i); if (it.type === 'note') { G_.mnotes.add(it.note); toast(`${this.nick}: 쪽지를 읽었다`, 2.5) } } }
     const ck = arr(a.ck); for (; this.ckn < Math.min(ck.length, 40); this.ckn++) { const [x, z] = arr(ck[this.ckn]), g = makeClock(), X = num(x), Z = num(z); g.position.set(X, 0, Z); L.root.add(g); L.clocks.push({ g, x: X, z: Z, y: .2, t: 0, k: 0, live: false }) }
     for (const n of arr(a.nz).slice(0, 6)) { const [i, x, z, r] = arr(n); if (!(num(i) > this.nzn)) continue; if (this.nzn >= 0 && NET.host && G_.grace <= 0 && G_.world) { this.noise = Math.max(this.noise, num(r, 0, 0, 20)); for (const e of L.ents) e.hear({ x: num(x), z: num(z), r: num(r, 0, 0, 20) }) } this.nzn = num(i) } if (this.nzn < 0) this.nzn = 0;
     const s = arr(a.sy); if (num(s[0]) > this.syn) { if (this.syn >= 0 && SIG[s[1]]) { this.label(SIG[s[1]], true); this.bub = 3; toast(`${this.nick}: ${SIG[s[1]]}`, 2.5); hit({ tone: 1, type: 'triangle', f: 520, to: 660, t: .2, v: .25, at: this }) } this.syn = num(s[0]) }
@@ -1307,7 +1316,7 @@ function hubScene() {
 }
 function hubStep(dt) {
   if ((hubT -= dt) < 0) { hubT = .25; advertise(); const ps = hallPeers().filter(q => Array.isArray(q.presence.h)).map(q => [Math.hypot(num(q.presence.h[0]) - player.x, num(q.presence.h[1]) - player.z), q]).sort((a, b) => a[0] - b[0]).slice(0, 14).map(x => x[1]); for (const q of ps) { let f = folks.get(q.peer); if (f && f.job !== num(arr(q.presence.h)[3], 0, 0, 5) | 0) { L.root.remove(f.J.root, f.tag); f = null } if (!f) folks.set(q.peer, f = new Folk(q)); f.read(q) } for (const [k, f] of folks) if (!ps.some(q => q.peer === k)) { L.root.remove(f.J.root, f.tag); folks.delete(k) }
-    const n = hallPeers().length; $('hubt').textContent = `${name10(cfg.nick)}, ${JOBS[cfg.job].n}. 로비에 ${n + 1}명` + (coarse || locked ? '' : '. 화면을 누르면 걸어 다닐 수 있습니다'); $('hroom').textContent = NET.room ? `내 방 ${NET.code} (${others().length + 1}명)` : '방 만들기'; $('hjob').textContent = coarse ? '직업' : '직업 (J)'; $('hfind').textContent = coarse ? '친구 찾기' : '친구 찾기 (T)' }
+    const n = hallPeers().length; $('hubt').textContent = `${name10(cfg.nick)}, ${JOBS[cfg.job].n}, 코인 ${cfg.coins}. 로비에 ${n + 1}명` + (coarse || locked ? '' : '. 화면을 누르면 걸어 다닐 수 있습니다'); $('hroom').textContent = NET.room ? `내 방 ${NET.code} (${others().length + 1}명)` : '방 만들기'; $('hjob').textContent = coarse ? '직업' : '직업 (J)'; $('hfind').textContent = coarse ? '친구 찾기' : '친구 찾기 (T)' }
   for (const f of folks.values()) f.update(dt); if (scr) { usePress = false; return }
   const p = player, k = coarse ? '' : 'E  ', cp = Math.cos(p.pitch), f = [-Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp]; let best = null, bs = .8; for (const i of [...L.spots, ...[...folks.values()].map(q => ({ t: 'folk', x: q.x, y: 1.3, z: q.z, q }))]) { const dx = i.x - p.x, dy = i.y - p.eye, dz = i.z - p.z, d = Math.hypot(dx, dy, dz); if (d > (i.t === 'folk' ? 3.4 : 2.9)) continue; const a = (dx * f[0] + dy * f[1] + dz * f[2]) / Math.max(d, .1) - d * .03; if (a > bs || d < 1 && i.t === 'lift') { bs = a; best = i } }
   let t = '', act = null; if (best?.t === 'folk') { const q = best.q, st = status(q.q); if (NET.room) { if (st.free) { t = `${q.nick}: 내 방으로 초대하기`; act = () => { call(q.q); toast(`${q.nick}에게 초대를 보냈다`, 3) } } else t = q.nick } else if (st.free) { t = `${q.nick}에게 같이 하자고 하기`; act = () => meet(q.q) } else if (st.c && st.n < 4) { t = `${q.nick}의 방에 들어가기`; act = () => meet(q.q) } else t = `${q.nick}: ${st.t}` }
@@ -1317,14 +1326,15 @@ function hubStep(dt) {
 $('hroom').onclick = () => NET.room ? lobbyShow() : enter(); $('hfind').onclick = () => openMulti(); $('hjob').onclick = () => openJobs(); $('hout').onclick = () => { netLeave(); fade(1); setTimeout(() => { menuScene(); advertise() }, 400) };
 
 // ───────── 직업 고르기 ─────────
-let jobG = null, jobK = 0;
+let jobG = null, jobK = 0; const owned = i => cfg.own.includes(i);
+function pickJob() { if (owned(jobK)) { cfg.job = jobK; return closeJobs() } const c = JOBS[jobK].c; if (cfg.coins < c) return; cfg.coins -= c; cfg.own.push(jobK); cfg.job = jobK; $('ncoin').textContent = cfg.coins; save(); SFX.ding?.(); drawJob(); $('jcoin').textContent = `${JOBS[jobK].n} 직업을 얻었다. 남은 코인 ${cfg.coins}` }
 function openJobs() { jobK = cfg.job; drawJob() }
 function drawJob() {
-  const j = JOBS[jobK]; $('jn').textContent = j.n; $('jd').textContent = j.d; $('jp').replaceChildren(...j.p.map(t => Object.assign(document.createElement('li'), { textContent: t }))); [...$('jtab').children].forEach((b, i) => b.setAttribute('aria-pressed', i === jobK)); show('jobs');
+  const j = JOBS[jobK]; $('jn').textContent = j.n; $('jd').textContent = j.d; $('jp').replaceChildren(...j.p.map(t => Object.assign(document.createElement('li'), { textContent: t }))); [...$('jtab').children].forEach((b, i) => { b.setAttribute('aria-pressed', i === jobK); b.lastChild.textContent = i === cfg.job ? '사용 중' : owned(i) ? '보유' : `코인 ${JOBS[i].c}` }); $('jcoin').textContent = `내 코인 ${cfg.coins}`; const short = j.c - cfg.coins; $('jok').disabled = !owned(jobK) && short > 0; $('jok').textContent = owned(jobK) ? '이 직업으로' : short > 0 ? `코인 ${short}개 모자람` : `코인 ${j.c}개로 사기`; show('jobs');
   if (G_.mode === 'menu') { if (jobG) L.root.remove(jobG.J.root); const e = L.ents[0]; e.J.root.visible = false; jobG = folkBody(e.x, e.z, mc.yaw, TINT[jobK % 4], jobK) }
 }
-function closeJobs() { cfg.job = jobK; save(); jobLabel(); if (jobG) { L.root.remove(jobG.J.root); jobG = null; if (G_.mode === 'menu') L.ents[0].J.root.visible = true } show(G_.mode === 'hub' ? null : 'menu'); advertise() }
-const jobLabel = () => $('bjob').textContent = `직업: ${JOBS[cfg.job].n}`; if (!JOBS[cfg.job]) cfg.job = 0; jobLabel(); JOBS.forEach((j, i) => { const b = document.createElement('button'); b.textContent = j.n; b.onclick = () => { jobK = i; drawJob() }; $('jtab').append(b) }); $('bjob').onclick = openJobs; $('jok').onclick = closeJobs;
+function closeJobs() { save(); jobLabel(); if (jobG) { L.root.remove(jobG.J.root); jobG = null; if (G_.mode === 'menu') L.ents[0].J.root.visible = true } show(G_.mode === 'hub' ? null : 'menu'); advertise() }
+const jobLabel = () => { $('bjob').textContent = `직업: ${JOBS[cfg.job].n} (코인 ${cfg.coins})`; $('ncoin').textContent = cfg.coins }; jobLabel(); JOBS.forEach((j, i) => { const b = document.createElement('button'); b.append(j.n, document.createElement('small')); b.onclick = () => { jobK = i; drawJob() }; $('jtab').append(b) }); $('bjob').onclick = openJobs; $('jok').onclick = pickJob; $('jback').onclick = closeJobs;
 
 // ───────── 매 프레임 ─────────
 function walk(dt) {
@@ -1418,7 +1428,7 @@ const dif = () => { document.querySelectorAll('#mdiff button').forEach(b => { b.
 for (const [id, k] of [['ssens', 'sens'], ['svol', 'vol'], ['sgam', 'gam']]) { const e = $(id), o = e.nextElementSibling, f = () => o.textContent = e.value; e.value = cfg[k]; f(); e.oninput = () => { cfg[k] = +e.value; f(); volume(); save() } } $('ssafe').checked = cfg.safe; $('ssafe').onchange = () => { cfg.safe = $('ssafe').checked; save() };
 
 resize(); await (document.fonts?.ready); menuScene(); $('start').disabled = false; $('start').textContent = '지하 6층에서 시작';
-if (location.hash === '#debug') window.dbg = { build, Entity, BODY, finale, playEnd, hubScene, folks, cutStep, apparition, kill, leave, THREE, FLOORS, G_, player, step, draw, startFloor, get L() { return L }, takeFuse, NET, targets, cam, cfg, los, torch, keys, set auto(v) { auto = v } };
+if (location.hash === '#debug') window.dbg = { JOBS, build, Entity, BODY, finale, playEnd, hubScene, folks, cutStep, apparition, kill, leave, THREE, FLOORS, G_, player, step, draw, startFloor, get L() { return L }, takeFuse, NET, targets, cam, cfg, los, torch, keys, set auto(v) { auto = v } };
 let auto = true, last = performance.now(), slow = 0;
 function frame(now) {
   requestAnimationFrame(frame); if (!auto) return; const raw = now - last; last = now; const dt = Math.min(raw / 1000, .05); step(dt); draw();

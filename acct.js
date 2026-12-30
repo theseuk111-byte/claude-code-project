@@ -11,7 +11,7 @@
   let links = null, idle; const got = new Map(), hear = new Set();
   function touch() { clearTimeout(idle); idle = setTimeout(() => { links?.forEach(c => c.end()); links = null }, 45000) }
   async function net() {
-    touch(); if (!links) { links = typeof mqtt === 'undefined' ? [] : OPT.brokers.map(u => { const c = mqtt.connect(u, { clientId: 'z' + Math.random().toString(36).slice(2, 12), clean: true, reconnectPeriod: 5000, connectTimeout: 8000, queueQoSZero: false }); c.on('error', () => {}); c.on('message', (t, b) => { if (b.length && b.length < 24000) hear.forEach(f => f(t, b)) }); return c }) }
+    touch(); if (!links) { links = typeof mqtt === 'undefined' ? [] : OPT.brokers.map(u => { const c = mqtt.connect(u, { clientId: 'z' + Math.random().toString(36).slice(2, 12), clean: true, reconnectPeriod: 1500, connectTimeout: 8000, queueQoSZero: false }); c.on('error', () => {}); c.on('message', (t, b) => { if (b.length && b.length < 24000) hear.forEach(f => f(t, b)) }); return c }) }
     for (let i = 0; i < 90; i++) { if (links?.some(c => c.connected)) return i ? wait(250) : 0; await wait(100) } throw err('net', '기록 서버에 연결하지 못했습니다. 잠시 뒤에 다시 해 주세요.');
   }
   async function read(topics, ms, enough) {  // 보관된 메시지를 모은다

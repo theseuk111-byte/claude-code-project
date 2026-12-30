@@ -25,8 +25,8 @@ const OPT = { peer: {}, brokers: ['wss://public:public@public.cloud.shiftr.io', 
     const topic = `${TAG}v1/${name}`;
 
     const viaMqtt = url => new Promise((ok, no) => {
-      if (typeof mqtt === 'undefined') return no(); const c = mqtt.connect(url, { clientId: 'z' + rid(), clean: true, keepalive: 20, reconnectPeriod: 4000, connectTimeout: 9000, queueQoSZero: false }); links.push(c); stop.push(() => c.end(true));
-      c.on('connect', () => c.subscribe(topic, { qos: 0 }, e => { if (e) return no(e); ok('mqtt'); relay(true) })); c.on('message', (t, b) => { if (b.length > 8192) return; try { take(JSON.parse(b.toString())) } catch {} }); c.on('error', no); c.on('close', no);
+      if (typeof mqtt === 'undefined') return no(); const c = mqtt.connect(url, { clientId: 'z' + rid(), clean: true, keepalive: 20, reconnectPeriod: 2000, connectTimeout: 9000, queueQoSZero: false }); links.push(c); stop.push(() => c.end(true));
+      c.on('connect', () => c.subscribe(topic, { qos: 0 }, e => { if (e) return; ok('mqtt'); relay(true) })); c.on('message', (t, b) => { if (b.length > 8192) return; try { take(JSON.parse(b.toString())) } catch {} }); c.on('error', () => {}); setTimeout(no, hall ? 12000 : 16000);
     });
     const claim = pid => new Promise((ok, no) => { const p = new Peer(pid, { debug: 0, ...OPT.peer }), t = setTimeout(() => { p.destroy(); no({ type: 'timeout' }) }, 9000); p.on('open', () => { clearTimeout(t); ok(p) }); p.on('error', e => { if (e.type === 'peer-unavailable') return; clearTimeout(t); if (!p.open) { p.destroy(); no(e) } }) });
     const viaPeer = async () => {            // 방마다 자리 이름이 1~4로 정해져 있다. 빈 자리를 잡고 나머지에 모두 연결한다
@@ -42,12 +42,12 @@ const OPT = { peer: {}, brokers: ['wss://public:public@public.cloud.shiftr.io', 
     const roads = [...OPT.brokers.map(viaMqtt), ...(hall ? [] : [viaPeer()])]; roads.forEach(r => r.catch(() => {}));
     const wake = () => { if (document.hidden || left) return; links.forEach(c => { if (!c.connected) try { c.reconnect() } catch {} }); relay(true) }; document.addEventListener('visibilitychange', wake); addEventListener('online', wake); stop.push(() => { document.removeEventListener('visibilitychange', wake); removeEventListener('online', wake) });   // 다른 앱에 다녀오면 바로 다시 잇는다
     const close = () => { left = true; stop.forEach(f => { try { f() } catch {} }) };
-    try { await Promise.any(roads) } catch { close(); throw { code: 'no_route' } }
+    try { await Promise.any(roads) } catch { if (!hall || typeof mqtt === 'undefined') { close(); throw { code: 'no_route' } } }   // 로비는 닿지 못해도 열어 두고 계속 잇는다
     await Promise.race([Promise.allSettled(roads), new Promise(f => setTimeout(f, 1500))]);   // 느린 길에도 잠깐 시간을 준다
     const beat = setInterval(() => { direct(pack()); if (!hall || Date.now() - lastRelay > 4000) relay(); let cut = false; for (const [k, v] of seen) if (Date.now() - v.t > (hall ? 15000 : 7000)) cut = seen.delete(k); if (cut) fire() }, 1000), flush = setInterval(() => { if (dirty) relay() }, 50);
     const bye = () => { const m = { i: id, bye: 1 }; direct(m); links.forEach(c => { if (c.connected) c.publish(topic, JSON.stringify(m)) }) }; addEventListener('pagehide', bye); fire();
     return {
-      name, peers: () => snap, connected: () => true, roads: () => ({ relay: links.filter(c => c.connected).length, direct: [...conns].filter(c => c.open).length }),
+      name, get offline() { return hall && !links.some(c => c.connected) }, peers: () => snap, connected: () => true, roads: () => ({ relay: links.filter(c => c.connected).length, direct: [...conns].filter(c => c.open).length }),
       onPeers(f) { subs.add(f); queueMicrotask(() => f({ peers: snap })); return () => subs.delete(f) },
       async presence(patch) { mine = { ...mine }; for (const k in patch) if (patch[k] === null) delete mine[k]; else mine[k] = patch[k]; snap = [entry(id, mine), ...snap.filter(q => !q.sameTab)]; direct(pack()); relay() },
       async leave() { clearInterval(beat); clearInterval(flush); removeEventListener('pagehide', bye); bye(); subs.clear(); left = true; setTimeout(close, 300) }
@@ -55,6 +55,6 @@ const OPT = { peer: {}, brokers: ['wss://public:public@public.cloud.shiftr.io', 
   }
   // 로비에 닿지 못해도 방 번호로는 만날 수 있게 빈 로비를 돌려준다
   let lobby = null; const empty = { offline: true, peers: () => [], onPeers: () => () => {}, presence: async () => {}, connected: () => false };
-  const open = async () => { if (lobby) return lobby; try { lobby = { ...await join('hall', true), join: n => join(n) }; return lobby } catch { return { ...empty, join: n => join(n) } } };
+  const open = async () => { if (lobby) return lobby; try { const h = await join('hall', true); h.join = n => join(n); return lobby = h } catch { return { ...empty, join: n => join(n) } } };
   window.claude = { use: async k => k === 'room' ? open() : null };
 }

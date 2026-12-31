@@ -28,7 +28,7 @@ export function connect({ data, deliver, profile, status }) {
   }
   // 중계로 이어진 상대 하나. 무료 중계 서버는 메시지를 버리기도 하므로, 열린 중계 서버 모두로 보내고
   // 꼭 전할 것은 상대가 받았다고 할 때까지 다시 보낸다. 위치는 가장 새것만 1초에 10번 보낸다
-  const SHORT = { shot: 1000, hit: 1500, hurt: 1500, boom: 1500, f: 700, s: 700 };
+  const SHORT = { shot: 1000, hit: 1500, hurt: 1500, boom: 1500, parry: 1500, deflect: 1500, k: 700, f: 700, s: 700 };
   function relayConn(topic, base) {
     const all = x => { const t = JSON.stringify({ ...base, ...x }); for (const b of brokers) if (b.connected) b.publish(topic, t, { qos: 0 }); };
     let q = [], seq = 0, last = null, sent = 0, heard = 0, rcv = 0, owe = false;

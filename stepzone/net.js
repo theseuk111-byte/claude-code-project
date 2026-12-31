@@ -3,7 +3,7 @@
 //  2) 중계(MQTT): 직접 연결이 막힌 인터넷에서는 공개 중계 서버를 거친다. 조금 느리다.
 import { Game, MAX_HUMANS } from './server.js';
 
-const PREFIX = 'stepzone-kr-', TOPIC = 'stepzone-kr/v1/', WAIT = 20000, RELAY_AFTER = 5000;
+const PREFIX = 'stepzone-kr-', TOPIC = 'stepzone-kr/v1/', WAIT = 20000, RELAY_AFTER = 5000, PUBLIC = 4;  // 공개 로비 수
 const BROKERS = ['wss://public:public@public.cloud.shiftr.io', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
 const newCode = () => String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
 const rid = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -11,10 +11,10 @@ const only = location.hash.match(/only=(peer|relay)/)?.[1];  // 시험용: 한 �
 
 export function connect({ data, deliver, profile, status }) {
   const local = { ent: null }, guests = new Set();
-  let game = null, peer = null, brokers = [], code = '', host = null, joinMsg = null, state = 'idle', err = '', turn = 0;
+  let game = null, peer = null, brokers = [], code = '', host = null, joinMsg = null, state = 'idle', err = '', turn = 0, pub = 0, tries = 0, where = '', tellAt = 0, hid = '', beat = performance.now();
 
-  const give = m => { try { deliver(m); } catch (e) { console.error(e); } };
-  const report = () => status({ ready: state !== 'joining', joining: state === 'joining', online: !!code || !!host, host: !!game, count: 1 + guests.size, code, err });
+  const give = m => { if (m?.t === 'scene') where = m.room; try { deliver(m); } catch (e) { console.error(e); } };
+  const report = () => status({ ready: state !== 'joining', joining: state === 'joining', online: !!code || !!host, host: !!game, count: 1 + guests.size, code: code && pub ? String(pub) : code, pub, err });
 
   // ---------- 중계 서버 ----------
   function openBrokers(my, topicOf, onReady, onData) {
@@ -55,78 +55,109 @@ export function connect({ data, deliver, profile, status }) {
       c.conn.send(c.conn.relay ? structuredClone(m) : m);
     }
   }
-  function startHost() { drop(); state = 'host'; err = ''; game = new Game(data, post); game.onMessage(local, { ...joinMsg, prof: profile() }); openRoom(turn); report(); }
+  function startHost(n = 0, ready = null) { drop(); pub = n; hid = rid(); state = 'host'; err = ''; game = new Game(data, post); game.onMessage(local, { ...joinMsg, prof: profile() }); openRoom(turn, ready); report(); }
   function admit(conn) {
     if (!game || guests.size >= MAX_HUMANS - 1) { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 500); return null; }
     const c = { conn, ent: null, seen: performance.now() }; c.bye = () => { if (guests.delete(c)) { game?.onClose(c); report(); } }; guests.add(c); report(); return c;
   }
   const hear = (c, m) => { c.seen = performance.now(); if (guests.has(c) && m && typeof m === 'object') game?.onMessage(c, m); };
-  function openRoom(my) {
-    if (my !== turn) return; const want = newCode();
+  function openRoom(my, ready_) {
+    if (my !== turn) return; const want = pub ? 'pub' + pub : newCode();
     const relay = () => {  // 코드가 정해진 뒤에 중계 서버에서도 기다린다
       const byId = new Map();
-      openBrokers(my, () => TOPIC + want + '/h', () => { if (!code) { code = want; report(); } }, (client, m) => {
+      openBrokers(my, () => TOPIC + want + '/h', c => { if (pub) c.subscribe(TOPIC + 'lobby/+', { qos: 0 }); if (!code) { code = want; report(); } }, (client, m) => {
+        if (m.lob) { heardLobby(m); return; }
         if (typeof m.i !== 'string' || !/^[0-9a-f]{16}$/.test(m.i)) return; let g = byId.get(m.i);
         if (m.hi) {
-          if (!g) { const conn = relayConn(`${TOPIC}${want}/g/${m.i}`, {}), c = admit(conn); if (!c) { conn.flush(); return; } g = { c, conn }; byId.set(m.i, g); }
-          if (g.conn.open) client.publish(`${TOPIC}${want}/g/${m.i}`, '{"ok":1}', { qos: 0 }); return;
+          if (!g) { const conn = relayConn(`${TOPIC}${want}/g/${m.i}`, { h: hid }), c = admit(conn); if (!c) { conn.flush(); return; } g = { c, conn }; byId.set(m.i, g); }
+          if (g.conn.open) client.publish(`${TOPIC}${want}/g/${m.i}`, JSON.stringify({ ok: 1, h: hid }), { qos: 0 }); return;
         }
-        if (!g) return; if (m.bye) { g.conn.open = false; g.c.bye(); return; }
+        if (!g || m.h !== hid) return; if (m.bye) { g.conn.open = false; g.c.bye(); return; }
         for (const x of g.conn.receive(m)) hear(g.c, x);
       });
     };
     if (!window.Peer || only === 'relay') { relay(); return; }
-    const p = peer = new window.Peer(PREFIX + want); let ready = false;
+    const p = peer = ready_ ?? new window.Peer(PREFIX + want); let ready = false;
     const go = () => { if (!ready && my === turn) { ready = true; relay(); } }, late = setTimeout(go, 6000);  // PeerJS가 멈춰 있어도 중계로 방을 연다
     p.on('open', () => { if (my === turn) { code = want; report(); go(); } });
+    if (p.open) { code = want; go(); }
     p.on('disconnected', () => { if (my === turn && !p.destroyed) setTimeout(() => { if (my === turn && !p.destroyed && p.disconnected) p.reconnect(); }, 3000); });
-    p.on('error', e => { if (my !== turn) return; if (e.type === 'unavailable-id' && !code && !ready) { clearTimeout(late); peer = null; p.destroy(); openRoom(my); } else if (!code) go(); else console.warn('peer', e.type); });
+    p.on('error', e => { if (my !== turn) return; if (e.type === 'unavailable-id' && !code && !ready) { clearTimeout(late); if (pub) { autoJoin(++tries > 3 ? pub + 1 : pub); return; } peer = null; p.destroy(); openRoom(my); } else if (!code) go(); else if (e.type !== 'peer-unavailable') console.warn('peer', e.type); });
     p.on('connection', conn => {
       let c = null; const bye = () => c?.bye();
       conn.on('open', () => { if (my === turn) c = admit(conn); }); conn.on('data', m => { if (c) hear(c, m); }); conn.on('close', bye); conn.on('error', bye);
     });
   }
 
+  // ---------- 공개 로비 ----------
+  // 로비 자리(이름)를 먼저 맡아 본다. 비어 있으면 내가 열고, 누가 쓰고 있으면 그 로비로 들어간다.
+  // 가득 찼거나 대답이 없으면 다음 번호로 간다
+  function autoJoin(n) {
+    if (n > PUBLIC) { startHost(); return; } if (!window.Peer || only === 'relay') { joinRoom('pub' + n, n); return; }
+    drop(); pub = n; state = 'joining'; err = ''; report(); const my = turn, p = peer = new window.Peer(PREFIX + 'pub' + n);
+    const taken = () => { if (my === turn) joinRoom('pub' + n, n); }, late = setTimeout(taken, 5000);
+    p.on('open', () => { if (my !== turn) return; clearTimeout(late); peer = null; startHost(n, p); });
+    p.on('error', () => { clearTimeout(late); taken(); });
+  }
+  // 로비를 연 사람은 자기 로비를 알린다. 혼자 있는 사람은 그 소식을 듣고 사람이 있는 쪽으로 옮긴다
+  function announce() { const t = JSON.stringify({ lob: pub, c: guests.size + 1, h: hid }); for (const b of brokers) if (b.connected) b.publish(`${TOPIC}lobby/${pub}`, t, { qos: 0 }); }
+  function heardLobby(m) {
+    if (!pub || state !== 'host' || guests.size || where !== 'lobby' || m.h === hid || typeof m.h !== 'string' || !(m.lob >= 1 && m.lob <= PUBLIC) || !(m.c >= 1 && m.c < MAX_HUMANS)) return;
+    if (m.c > 1 || m.lob < pub || (m.lob === pub && m.h < hid)) { tries = 0; joinRoom('pub' + m.lob, m.lob); }
+  }
   // ---------- 참가자 ----------
-  function joinRoom(want) {
-    drop(); const my = turn; state = 'joining'; err = ''; report(); let relayOn = false, noRoom = false;
-    const fail = why => { if (my !== turn) return; clearTimeout(timer); clearTimeout(slow); drop(); state = 'idle'; err = why; report(); };
+  function joinRoom(want, n = 0) {
+    drop(); pub = n; const my = turn; state = 'joining'; err = ''; report(); let relayOn = false, noRoom = false, reached = false;
+    const fail = why => {
+      if (my !== turn) return; clearTimeout(timer); clearTimeout(slow);
+      if (n) { if (why === NONE || (!reached && why !== FULL)) startHost(n); else autoJoin(n + 1); return; }
+      drop(); state = 'idle'; err = why; report();
+    };
+    const FULL = '방이 가득 찼습니다.';
     const NONE = '그 코드의 방을 찾지 못했습니다. 코드를 다시 확인하고, 친구가 게임을 켜 두었는지 물어보세요.';
-    const lost = () => { if (my !== turn) return; if (state === 'joining') return fail('친구 방과 연결이 끊겼습니다.'); startHost(); setTimeout(() => give({ t: 'notice', m: '방장과 연결이 끊겨 내 방으로 돌아왔습니다' }), 300); };
+    const lost = () => { if (my !== turn) return; if (state === 'joining') return fail('친구 방과 연결이 끊겼습니다.'); if (n) { regroup(n); return; } startHost(); setTimeout(() => give({ t: 'notice', m: '방장과 연결이 끊겨 내 방으로 돌아왔습니다' }), 300); };
     const take = conn => { if (my !== turn || host) { if (host !== conn) conn.close(); return; } host = conn; conn.lost = lost; conn.seen = performance.now(); conn.send({ ...joinMsg, prof: profile() }); };  // 먼저 이어진 길 하나만 쓴다
     const got = (conn, m) => {
       if (my !== turn || conn !== host || !m || typeof m !== 'object') return; conn.seen = performance.now();
-      if (m.t === 'full') return fail('방이 가득 찼습니다.');
-      if (m.t === 'welcome') { clearTimeout(timer); clearTimeout(slow); state = 'guest'; code = want; report(); }
+      if (m.t === 'full') return fail(FULL);
+      if (m.t === 'welcome') { clearTimeout(timer); clearTimeout(slow); state = 'guest'; code = want; tries = 0; report(); }
       give(m);
     };
     const relay = () => {
-      if (relayOn || my !== turn || host) return; relayOn = true; const id = rid(), topic = TOPIC + want; let conn = null;
+      if (relayOn || my !== turn || host) return; relayOn = true; const id = rid(), topic = TOPIC + want; let conn = null, whose = '';
       const hi = c => { if (my === turn && !host && c.connected) { c.publish(topic + '/h', JSON.stringify({ i: id, hi: 1 }), { qos: 0 }); setTimeout(() => hi(c), 1500); } };
       openBrokers(my, () => `${topic}/g/${id}`, c => { if (!host) hi(c); }, (c, m) => {
-        if (m.ok) { if (!host) { conn = relayConn(topic + '/h', { i: id }); take(conn); } return; }
-        if (!conn && Array.isArray(m.q)) { if (m.q.some(e => e?.[1]?.t === 'full')) fail('방이 가득 찼습니다.'); return; }
-        if (!conn || conn !== host) return; if (m.bye) return lost(); for (const x of conn.receive(m)) got(conn, x);
+        if (m.ok) { if (!host) { whose = m.h; conn = relayConn(topic + '/h', { i: id, h: whose }); take(conn); } return; }
+        if (!conn && Array.isArray(m.q)) { if (m.q.some(e => e?.[1]?.t === 'full')) fail(FULL); return; }
+        if (!conn || conn !== host || m.h !== whose) return; if (m.bye) return lost(); for (const x of conn.receive(m)) got(conn, x);
       });
-      if (noRoom) setTimeout(() => { if (state === 'joining' && !host) fail(NONE); }, 8000);
+      if (noRoom) setTimeout(() => { if (state === 'joining' && !host) fail(NONE); }, n ? 2500 : 8000);
     };
-    const timer = setTimeout(() => fail(noRoom ? NONE : '친구와 연결하지 못했습니다. 인터넷을 확인하고 다시 해 보세요.'), WAIT), slow = setTimeout(relay, RELAY_AFTER);
+    const timer = setTimeout(() => fail(noRoom ? NONE : '친구와 연결하지 못했습니다. 인터넷을 확인하고 다시 해 보세요.'), n ? 9000 : WAIT), slow = setTimeout(relay, n ? 4000 : RELAY_AFTER);
     if (!window.Peer || only === 'relay') { noRoom = true; relay(); return; }
     const p = peer = new window.Peer();
-    p.on('error', e => { if (my !== turn || state !== 'joining') return; if (e.type === 'peer-unavailable') noRoom = true; relay(); });
+    p.on('error', e => { if (my !== turn || state !== 'joining') return; if (e.type === 'peer-unavailable') noRoom = true; if (n && relayOn && noRoom) setTimeout(() => fail(NONE), 1500); relay(); });
     p.on('open', () => {
-      if (my !== turn || host || p.dialed) return; p.dialed = true; const conn = p.connect(PREFIX + want, { reliable: true, serialization: 'json' }), gone = () => { if (conn === host) lost(); };
+      reached = true; if (my !== turn || host || p.dialed) return; p.dialed = true; const conn = p.connect(PREFIX + want, { reliable: true, serialization: 'json' }), gone = () => { if (conn === host) lost(); };
       conn.on('open', () => take(conn)); conn.on('data', m => got(conn, m)); conn.on('close', gone); conn.on('error', gone);
     });
   }
+  // 공개 로비를 열던 사람이 나가면 남은 사람끼리 다시 모인다
+  function regroup(n) {
+    drop(); pub = n; state = 'joining'; tries = 0; report(); const my = turn; give({ t: 'notice', m: '로비를 열던 사람이 나가서 다시 모이는 중입니다' });
+    setTimeout(() => { if (my === turn) autoJoin(n); }, 300 + Math.random() * 900);
+  }
   function drop() {
-    turn++; const p = peer, bs = brokers, live = [host, ...[...guests].map(c => c.conn)].filter(c => c?.relay); for (const c of live) c.close();
+    turn++; pub = 0; const p = peer, bs = brokers, live = [host, ...[...guests].map(c => c.conn)].filter(c => c?.relay); for (const c of live) c.close();
     peer = null; brokers = []; host = null; game = null; local.ent = null; guests.clear(); code = ''; p?.destroy(); for (const b of bs) b.end(!live.length);
   }
 
   // 화면이 가려져도 방장의 게임이 멈추지 않도록 타이머를 따로 돌린다
   let n = 0;
   function step() {
+    const at = performance.now(), slept = at - beat > 10000; beat = at;
+    if (pub && slept && state === 'host') { regroup(pub); return; }  // 휴대폰을 껐다 켜면 그 사이 다른 사람이 로비를 열었을 수 있다
+    if (pub && state === 'host' && at > tellAt) { tellAt = at + 3000; announce(); }
     try { game?.tick(); } catch (e) { console.error(e); }
     n++; for (const c of [host, ...[...guests].map(g => g.conn)]) if (c?.relay && (c.rush || n % 3 === 0)) c.flush();  // 총알과 명중은 기다리지 않고 보낸다
     if (n % 30) return; const t = performance.now();
@@ -141,9 +172,9 @@ export function connect({ data, deliver, profile, status }) {
   return {
     get delay() { return host?.relay ? .3 : .14; },
     get remote() { return !!host; },
-    debug: () => ({ game, code, state, guests: guests.size, host, relay: !!host?.relay, brokers: brokers.map(b => b.connected) }),
+    debug: () => ({ game, code, pub, state, guests: guests.size, host, relay: !!host?.relay, brokers: brokers.map(b => b.connected) }),
     send(m) {
-      if (m.t === 'join') { if (state === 'joining') return; const { code: want, ...rest } = m; joinMsg = rest; if (want) joinRoom(want); else startHost(); return; }
+      if (m.t === 'join') { if (state === 'joining') return; const { code: want, solo, ...rest } = m; joinMsg = rest; tries = 0; if (solo) startHost(); else if (want?.length === 1) autoJoin(Math.min(PUBLIC, +want || 1)); else if (want) joinRoom(want); else autoJoin(1); return; }
       if (game) game.onMessage(local, structuredClone(m)); else if (host?.open) { if (m.t === 's' && host.dataChannel?.bufferedAmount > 30000) return; host.send(m); }
     }
   };

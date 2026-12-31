@@ -14,14 +14,15 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 // ---------- 화면 준비 ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true });
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+let touch = !!$('pad') && matchMedia('(pointer: coarse)').matches;  // 휴대폰·태블릿
+renderer.shadowMap.enabled = !touch; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.autoClear = false;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(75, 1, .06, 200); cam.rotation.order = 'YXZ';
 const gunScene = new THREE.Scene(), gunCam = new THREE.PerspectiveCamera(55, 1, .01, 10);
 gunScene.add(new THREE.HemisphereLight('#ffffff', '#8a7a5a', 2)); { const l = new THREE.DirectionalLight('#fff0d2', 2.4); l.position.set(1, 3, 2); gunScene.add(l); }
 function resize() {
   const w = innerWidth || 1, h = innerHeight || 1;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75)); renderer.setSize(w, h, false);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.3 : 1.75)); renderer.setSize(w, h, false);
   for (const c of [cam, gunCam]) { c.aspect = w / h; c.updateProjectionMatrix(); }
 }
 addEventListener('resize', resize); resize();
@@ -94,9 +95,9 @@ const net = connect({
 });
 const send = o => net.send(o);
 // 방 코드로 만나는 버전 (itch.io)
-const goLabel = () => text('go', link.joining ? '친구 방 찾는 중…' : $('code').value ? '친구 방 들어가기' : '로비 입장');
+const goLabel = () => text('go', link.joining ? (link.pub ? '사람들 찾는 중…' : '친구 방 찾는 중…') : $('code').value ? '친구 방 들어가기' : '로비 입장');
 function roomLink(s) {
-  $('go').disabled = !s.ready; goLabel(); text('err', s.err || ''); if (s.err) document.exitPointerLock?.();
+  $('go').disabled = $('solo').disabled = !s.ready; goLabel(); text('err', s.err || ''); if (s.err) document.exitPointerLock?.();
   text('mycode', s.code || '여는 중…'); $('codecopy').disabled = !s.code; $('top').dataset.k = '';
 }
 if ($('code')) {
@@ -112,7 +113,7 @@ function refill(fresh) { ammo = WEAPONS.map((w, i) => w.kind === 'nade' && !fres
 const nameOf = id => roster.get(id)?.name ?? '?';
 
 const on = {
-  welcome(m) { me.id = m.id; WEAPONS = RULES.weapons; limits = RULES; joined = true; clock = null; party = []; inviteUntil = 0; $('invite').hidden = true; $('title').hidden = true; $('hud').hidden = false; refill(true); if (!locked) { freeLook = true; if (net.remote) notice('화면을 클릭하면 마우스로 둘러볼 수 있어요'); } },
+  welcome(m) { me.id = m.id; WEAPONS = RULES.weapons; limits = RULES; joined = true; clock = null; party = []; inviteUntil = 0; $('invite').hidden = true; $('title').hidden = true; $('hud').hidden = false; refill(true); if (!locked) { if ($('code')) lock(); else freeLook = true; } if (touch) startTouch(); },
   profile(m) { prof = m; mine = m; save('profile', JSON.stringify(m)); if (room === 'lobby') me.w = m.load[0]; text('iron', '철 ' + m.iron.toLocaleString()); slotKey = ''; if (shopOpen && panel === 'shop') drawShop(); },
   nade(m) { ammo[m.w] = m.n; nadeUntil = m.left > 0 ? now() + m.left : 0; slotKey = ''; },
   notice(m) { notice(m.m); },
@@ -246,11 +247,12 @@ function slide(axis, d) {
   if (up <= STEP && me.vel.y <= .01 && !hits(p.x, b.y1, p.z)) { me.stepOff += up; p.y = b.y1; return; }
   p[axis] = old;
 }
+const joy = { f: 0, s: 0, run: false };  // 화면 왼쪽 조이스틱
 function physics(dt) {
-  const p = me.pos, can = me.alive && !ended && !typing() && !shopOpen && !frozen(), f = can ? (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) : 0, s = can ? (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) : 0;
+  const p = me.pos, can = me.alive && !ended && !typing() && !shopOpen && !frozen(), f = can ? (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + joy.f : 0, s = can ? (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + joy.s : 0;
   const duck = can && keys.KeyC; me.wantSlide -= dt;
   if (can && me.wantSlide > 0 && me.ground && me.slide <= 0 && now() >= me.slideNext) { const v = Math.hypot(me.vel.x, me.vel.z); if (v > 6) { me.slide = .8; me.wantSlide = 0; me.sx = me.vel.x / v; me.sz = me.vel.z / v; burst(.3, .5, 1300); } }
-  const run = !duck && (keys.ShiftLeft || keys.ShiftRight) && f > 0 && !mouseR && !mouseL, sp = (duck ? 2.8 : run ? 8 : mouseR && inMatch() && W().kind === 'gun' ? 3.4 : 5.5) * (inMatch() ? W().slow : 1), l = Math.hypot(f, s) || 1;
+  const run = !duck && (keys.ShiftLeft || keys.ShiftRight || joy.run) && f > 0 && !mouseR && !mouseL, sp = (duck ? 2.8 : run ? 8 : mouseR && inMatch() && W().kind === 'gun' ? 3.4 : 5.5) * (inMatch() ? W().slow : 1), l = Math.max(1, Math.hypot(f, s));
   const sy = Math.sin(me.yaw), cy = Math.cos(me.yaw), sliding = me.slide > 0, sv = (5 + 6.5 * me.slide / .8) * (inMatch() ? W().slow : 1), tx = sliding ? me.sx * sv : (-sy * f + cy * s) / l * sp, tz = sliding ? me.sz * sv : (-cy * f - sy * s) / l * sp, k = 1 - Math.exp(-dt * (sliding ? 20 : me.ground ? 14 : 4));
   if (sliding) { me.slide -= dt; if (!can || me.slide <= 0 || keys.Space) { me.slide = 0; me.slideNext = now() + .5; } }
   me.lowOn = me.slide > 0 || !!duck; me.low += ((me.lowOn ? 1 : 0) - me.low) * Math.min(1, dt * 14);
@@ -328,14 +330,14 @@ let lastCount = -1, slotKey = '';
 function hud(t) {
   const m = inMatch(); $('life').hidden = $('gun').hidden = !m; $('cross').hidden = m && (ads > .6 || !me.alive || ended);
   $('cross').style.setProperty('--g', (m ? 6 + bloom * 12 + (W().pellets > 1 ? 14 : 0) + Math.hypot(me.vel.x, me.vel.z) * .8 : 6) + 'px');
-  text('hint', m ? '' : nearShop() ? 'E를 눌러 상점 열기' : 'B 상점 · P 파티 · Enter 채팅 · Esc 메뉴'); $('hint').className = !m && nearShop() ? 'big' : '';
+  document.body.classList.toggle('match', m); text('hint', m || touch ? '' : nearShop() ? 'E를 눌러 상점 열기' : 'B 상점 · P 파티 · Enter 채팅 · Esc 메뉴'); $('hint').className = !m && nearShop() ? 'big' : '';
   if (!snap) return;
   if (m) {
     const hp = Math.max(0, me.hp); text('hp', String(hp)); $('life').querySelector('i').style.width = hp + '%'; $('life').className = hp <= 30 ? 'low' : '';
     const key = me.w + '|' + ammo.join() + '|' + !!reloadEnd + Math.ceil(Math.max(0, nadeUntil - t));
     if (key !== slotKey) {
       slotKey = key; const a = $('ammo'), w = W(); a.textContent = w.kind === 'melee' ? '' : reloadEnd ? '재장전' : ammo[me.w]; if (!reloadEnd && w.kind === 'gun') { const s = document.createElement('small'); s.textContent = ' / ' + w.mag; a.append(s); }
-      $('slots').replaceChildren(...slots().map((x, i) => { const s = document.createElement('span'); s.textContent = `${i + 1} ${WEAPONS[x].name}${WEAPONS[x].kind === 'nade' ? ' ' + ammo[x] + (nadeUntil > t ? `  충전 ${Math.ceil(nadeUntil - t)}초` : '') : ''}`; if (x === me.w) s.className = 'on'; return s; }));
+      $('slots').replaceChildren(...slots().map((x, i) => { const s = document.createElement('span'); s.dataset.w = x; s.textContent = `${touch ? '' : i + 1 + ' '}${WEAPONS[x].name}${WEAPONS[x].kind === 'nade' ? ' ' + ammo[x] + (nadeUntil > t ? `  충전 ${Math.ceil(nadeUntil - t)}초` : '') : ''}`; if (x === me.w) s.className = 'on'; return s; }));
     }
     const s = Math.ceil(snap.left ?? 0), clk = `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`, mine = roster.get(me.id);
     const span = (x, c, tag = 'span') => { const e = document.createElement(tag); e.textContent = x; if (c) e.className = c; return e; };
@@ -352,7 +354,7 @@ function hud(t) {
       else if (lastCount > 0) { lastCount = -1; banner('시작!', '', .7); tone(1040, .25, .25, 'triangle'); }
     } else if (!me.alive && !ended) banner(`${Math.max(1, Math.ceil(respawnAt - t))}`, me.self ? '자기 수류탄에 당했습니다' : `${me.killer ?? ''}에게 처치당했습니다`, .1);
   } else {
-    if ($('top').dataset.k !== 'lobby' + roster.size) { $('top').dataset.k = 'lobby' + roster.size; $('top').textContent = `로비 ${roster.size}명` + (link.code ? ` · 방 코드 ${link.code}` : ''); }
+    if ($('top').dataset.k !== 'lobby' + roster.size) { $('top').dataset.k = 'lobby' + roster.size; $('top').textContent = link.pub ? `공개 로비 ${link.pub} · ${roster.size}명` : `로비 ${roster.size}명` + (link.code ? ` · 방 코드 ${link.code}` : ''); }
     const pi = world.pads.findIndex(q => Math.hypot(me.pos.x - q.x, me.pos.z - q.z) < q.r), p = snap.pads?.[pi];
     if (p) {
       const n = Math.ceil(p.left), nm = MODES[world.pads[pi].mode].name;
@@ -472,14 +474,14 @@ const active = () => locked || freeLook;
 // 마우스를 붙잡지 못해도 키보드로는 바로 움직일 수 있다. 그때는 누른 채 끌어서 둘러본다
 let lockFails = 0;
 async function lock() {
-  audioOn(); if (locked) return; freeLook = true; $('pause').hidden = true; if (lockFails >= 4) return;
+  audioOn(); if (locked) return; freeLook = true; $('pause').hidden = true; if (touch || lockFails >= 4) return;
   try { await $('view').requestPointerLock(); } catch { /* 아래에서 다시 확인 */ }
   setTimeout(() => {
     if (locked) { lockFails = 0; return; }
     if (joined && freeLook) { lockFails++; notice(lockFails < 4 ? '화면을 클릭하면 마우스로 둘러볼 수 있어요' : '마우스를 누른 채 끌어서 둘러보세요'); }
   }, 400);
 }
-function release() { for (const k in keys) keys[k] = false; mouseL = mouseR = fired = false; }
+function release() { for (const k in keys) keys[k] = false; mouseL = mouseR = fired = false; joy.f = joy.s = 0; joy.run = false; $('baim')?.classList.remove('on'); }
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === $('view'); if (locked) freeLook = false; else release();
   if (joined && !typing() && !shopOpen) $('pause').hidden = locked;
@@ -500,7 +502,7 @@ addEventListener('keydown', e => {
   if (!joined) return;
   if (typing()) {
     if (e.isComposing) return;  // 한글 조합 중 Enter 두 번 전송 방지
-    if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Escape') { const v = $('say').value.trim(); if (e.code !== 'Escape' && v) send({ t: 'chat', m: v }); $('say').value = ''; $('say').hidden = true; $('say').blur(); if (!locked && !freeLook) $('pause').hidden = false; e.preventDefault(); }
+    if (e.key === 'Enter' || e.code === 'Escape') { endChat(e.code !== 'Escape'); e.preventDefault(); }
     return;
   }
   if (inviteUntil > now() && (e.code === 'KeyY' || e.code === 'KeyN')) { answer(e.code === 'KeyY'); return; }
@@ -518,14 +520,65 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[ARROW[e.code] ?? e.code] = false; if (e.code === 'Tab' && !ended) $('board').hidden = true; });
 
+function endChat(go) { const v = $('say').value.trim(); if (go && v) send({ t: 'chat', m: v }); $('say').value = ''; $('say').hidden = true; $('say').blur(); if (!locked && !freeLook) $('pause').hidden = false; if ($('bchat')) text('bchat', '채팅'); }
+
+// ---------- 터치 조작 (휴대폰·태블릿) ----------
+// 왼쪽 절반: 누른 자리에 조이스틱이 생긴다. 오른쪽 절반: 끌어서 둘러본다. 발사 단추도 누른 채 끌면 조준이 움직인다
+let touchOn = false;
+function startTouch() {
+  if (touchOn) return; touchOn = touch = true; document.body.classList.add('touch'); $('pad').hidden = false; slotKey = ''; resize();
+  const pad = $('pad'), stick = $('stick'), nub = stick.firstElementChild, held = new Map(), REACH = 52;
+  pad.addEventListener('touchstart', e => e.preventDefault(), { passive: false });  // 터치가 마우스 클릭으로 한 번 더 들어오지 않게
+  const press = {
+    bfire: [() => { mouseL = true; fired = false; }, () => setTimeout(() => { if (![...held.values()].some(h => h.id === 'bfire')) mouseL = fired = false; }, 50)],
+    baim: [() => { mouseR = !mouseR; $('baim').classList.toggle('on', mouseR); }],
+    bjump: [() => { keys.Space = true; }, () => { keys.Space = false; }],
+    bslide: [() => { keys.KeyC = true; me.wantSlide = .4; }, () => { keys.KeyC = false; }],
+    bload: [reload], bshop: [openShop], bparty: [openParty],
+    bboard: [() => { if (!ended) { $('board').hidden = !$('board').hidden; if (!$('board').hidden) drawBoard('점수판'); } }],
+    bchat: [() => { if (typing()) { endChat(true); return; } release(); $('say').hidden = false; $('say').focus(); text('bchat', '전송'); }],
+    bmenu: [() => { freeLook = false; release(); $('pause').hidden = false; }]
+  };
+  // 상점·메뉴·글쓰기는 손을 뗄 때 연다. 누를 때 열면 뗀 손가락이 새 화면의 단추를 누른다
+  const onUp = new Set(['bshop', 'bparty', 'bchat', 'bmenu']);
+  pad.addEventListener('pointerdown', e => {
+    const id = e.target.closest('button')?.id; if (typing() && id !== 'bchat') { endChat(false); return; }
+    try { pad.setPointerCapture(e.pointerId); } catch { /* 이미 끝난 터치 */ }
+    if (id) { if (!onUp.has(id)) press[id][0](); $(id).classList.add('down'); held.set(e.pointerId, { id, look: id === 'bfire', x: e.clientX, y: e.clientY }); return; }
+    if (e.clientX < innerWidth * .45 && ![...held.values()].some(h => h.move)) { held.set(e.pointerId, { move: true, x: e.clientX, y: e.clientY }); stick.hidden = false; stick.style.left = e.clientX + 'px'; stick.style.top = e.clientY + 'px'; nub.style.transform = ''; }
+    else held.set(e.pointerId, { look: true, x: e.clientX, y: e.clientY });
+  });
+  pad.addEventListener('pointermove', e => {
+    const h = held.get(e.pointerId); if (!h) return; const dx = e.clientX - h.x, dy = e.clientY - h.y;
+    if (h.move) {
+      const l = Math.hypot(dx, dy), k = l > REACH ? REACH / l : 1; nub.style.transform = `translate(${dx * k}px,${dy * k}px)`;
+      const n = l < 8 ? 0 : 1 / REACH; joy.s = dx * k * n; joy.f = -dy * k * n; joy.run = l > REACH * 1.15 && -dy > Math.abs(dx);
+    } else if (h.look) {
+      const k = .0052 * sens * (cam.fov / 75); me.yaw = wrap(me.yaw - dx * k); me.pitch = clamp(me.pitch - dy * k, -1.55, 1.55); h.x = e.clientX; h.y = e.clientY;
+    }
+  });
+  const up = e => {
+    const h = held.get(e.pointerId); if (!h) return; held.delete(e.pointerId); audioOn();
+    if (h.move) { joy.f = joy.s = 0; joy.run = false; stick.hidden = true; }
+    if (h.id) { $(h.id).classList.remove('down'); if (onUp.has(h.id)) { if (e.type === 'pointerup') press[h.id][0](); } else press[h.id][1]?.(); }
+  };
+  pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
+  $('slots').addEventListener('pointerdown', e => { const w = e.target.closest('span')?.dataset.w; if (w !== undefined) setWeapon(+w); });
+  if (innerHeight > innerWidth) notice('휴대폰을 가로로 돌리면 더 넓게 보여요');
+}
+if ($('pad')) addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !touchOn) { touch = true; if (joined) { freeLook = true; startTouch(); } } }, true);
+// 휴대폰에서는 전체 화면과 가로 화면으로 바꿔 본다 (아이폰은 지원하지 않아 그대로 둔다)
+async function wide() { if (!touch) return; try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch { /* 안 되면 그대로 */ } }
+
 let color = clamp(+store('color', Math.floor(Math.random() * 6)) || 0, 0, 5); $('nick').value = store('nick', '');
 COLORS.forEach((c, i) => {
   const b = document.createElement('button'); b.type = 'button'; b.style.setProperty('--c', c); b.setAttribute('role', 'radio'); b.setAttribute('aria-label', ['노랑', '청록', '주황', '초록', '분홍', '흰색'][i]);
   const mark = () => [...$('colors').children].forEach((x, k) => x.setAttribute('aria-checked', k === color)); b.onclick = () => { color = i; mark(); }; $('colors').append(b); mark();
 });
-$('join').onsubmit = e => { e.preventDefault(); if (joined || !link.ready) return; save('nick', $('nick').value); save('color', color);
-  const code = $('code')?.value; if (code && code.length !== 6) { text('err', '방 코드는 숫자 6자리입니다.'); return; }
-  audioOn(); send({ t: 'join', name: $('nick').value, color, ...(code && { code }) }); document.activeElement.blur(); if (!code) lock(); };
+function enter(solo) { if (joined || !link.ready) return; save('nick', $('nick').value); save('color', color);
+  const code = solo ? '' : $('code')?.value; if (code && code.length !== 6 && !/^[1-4]$/.test(code)) { text('err', '방 코드는 숫자 6자리, 공개 로비는 1~4입니다.'); return; }
+  audioOn(); wide(); send({ t: 'join', name: $('nick').value, color, ...(code && { code }), ...(solo && { solo: 1 }) }); document.activeElement.blur(); if (!$('code')) lock(); }
+$('join').onsubmit = e => { e.preventDefault(); enter(false); }; if ($('solo')) $('solo').onclick = () => enter(true);
 const slider = (id, get, set) => { $(id).value = get(); const show = () => { $(id + 'v').textContent = Math.round(get() * 100) + '%'; }; show(); $(id).oninput = () => { set(+$(id).value); save(id, $(id).value); show(); }; };
 slider('sens', () => sens, v => { sens = v; }); slider('vol', () => volume, v => { volume = v; if (master) master.gain.value = v; });
 
@@ -548,4 +601,4 @@ function frame() {
   renderer.clear(); renderer.render(scene, cam); renderer.clearDepth(); renderer.render(gunScene, gunCam);
 }
 frame();
-if (location.hash.startsWith('#debug')) window.dbg = { me, net, openShop, openParty, openCase, answer, setTab(k) { tab = k; drawShop(); }, get party() { return party; }, get nadeLeft() { return nadeUntil - now(); }, get prof() { return prof; }, get kind() { return kind; }, get W() { return WEAPONS; }, slots, keys, avatars, renderer, send, get room() { return room; }, get snap() { return snap; }, get roster() { return roster; }, get ammo() { return ammo; }, set fire(v) { mouseL = v; fired = false; }, set aim(v) { mouseR = v; }, setWeapon, get clock() { return clock; }, now };
+if (location.hash.startsWith('#debug')) window.dbg = { me, net, joy, get touch() { return touchOn; }, get mouse() { return [mouseL, mouseR]; }, openShop, openParty, openCase, answer, setTab(k) { tab = k; drawShop(); }, get party() { return party; }, get nadeLeft() { return nadeUntil - now(); }, get prof() { return prof; }, get kind() { return kind; }, get W() { return WEAPONS; }, slots, keys, avatars, renderer, send, get room() { return room; }, get snap() { return snap; }, get roster() { return roster; }, get ammo() { return ammo; }, set fire(v) { mouseL = v; fired = false; }, set aim(v) { mouseR = v; }, setWeapon, get clock() { return clock; }, now };

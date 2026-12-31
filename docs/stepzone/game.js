@@ -473,7 +473,7 @@ function drawSkins(el) {
     img.src = icon(WEAPONS[skinW].model, s?.key); img.alt = ''; c.style.setProperty('--r', s ? RARE[s.rare] : '#8f989c'); b.type = 'button'; b.disabled = on || !own; b.onclick = () => send({ t: 'skin', w: skinW, s: i });
     c.append(img, el('h3', '', s ? s.name : '기본'), el('p', 'rare', s ? limits.rares[s.rare] : '스킨 없음'), b); return c;
   };
-  const order = limits.skins.map((s, i) => [s, i]).sort((a, b) => prof.skins.includes(b[1]) - prof.skins.includes(a[1]) || b[0].rare - a[0].rare);
+  const order = limits.skins.map((s, i) => [s, i]).filter(([s]) => s.only === undefined || s.only === skinW).sort((a, b) => prof.skins.includes(b[1]) - prof.skins.includes(a[1]) || b[0].rare - a[0].rare);
   $('goods').replaceChildren(chips, card(null, -1), ...order.map(([s, i]) => card(s, i))); $('goods').scrollTop = y;
 }
 let opening = false, lastCase = 0;
@@ -482,18 +482,18 @@ function drawCases(el) {
     const a = el('article'), box = el('div', 'box' + i), odds = el('ul'), b = el('button', 'buy', prof.iron >= c.price ? `철 ${c.price}로 열기` : `철 ${c.price} (${c.price - prof.iron} 부족)`);
     c.odds.forEach((p, r) => { const l = el('li'); l.style.setProperty('--r', RARE[r]); l.append(el('span', '', limits.rares[r]), el('b', '', p + '%')); odds.append(l); });
     b.type = 'button'; b.disabled = prof.iron < c.price; b.onclick = () => openCase(i); a.append(box, el('h3', '', c.name), odds, b); return a;
-  }), el('p', 'note', `이미 가진 스킨이 나오면 철로 돌려받습니다 (${limits.rares.map((r, i) => r + ' ' + limits.refund[i]).join(', ')}). 스킨은 모든 총과 칼에 입힐 수 있습니다.`));
+  }), el('p', 'note', `이미 가진 스킨이 나오면 철로 돌려받습니다 (${limits.rares.map((r, i) => r + ' ' + limits.refund[i]).join(', ')}). 스킨은 모든 총과 칼에 입힐 수 있습니다. 카람빗과 발리송은 기본 칼의 모양을 바꾸는 스킨이라 기본 칼에만 입힙니다.`));
 }
 function openCase(i) { if (opening || prof.iron < limits.cases[i].price) return; opening = true; lastCase = i; send({ t: 'case', c: i }); setTimeout(() => { if ($('reel').hidden) opening = false; }, 3000); }
 function spin(m) {
   const odds = limits.cases[m.c].odds, any = () => { let r = Math.random() * 100, k = 0; while (k < 4 && r >= odds[k]) r -= odds[k++]; const p = limits.skins.map((s, i) => i).filter(i => limits.skins[i].rare === k); return p[Math.random() * p.length | 0]; };
   const WIN = 38, TILE = 176, track = $('track'), model = WEAPONS[prof.load[0]].model, s = limits.skins[m.skin];
-  track.replaceChildren(...Array.from({ length: WIN + 6 }, (_, i) => { const k = limits.skins[i === WIN ? m.skin : any()], d = document.createElement('div'), g = new Image(), n = document.createElement('span'); g.src = icon(model, k.key); g.alt = ''; n.textContent = k.name; d.style.setProperty('--r', RARE[k.rare]); d.append(g, n); return d; }));
+  track.replaceChildren(...Array.from({ length: WIN + 6 }, (_, i) => { const k = limits.skins[i === WIN ? m.skin : any()], d = document.createElement('div'), g = new Image(), n = document.createElement('span'); g.src = icon(k.only === undefined ? model : WEAPONS[k.only].model, k.key); g.alt = ''; n.textContent = k.name; d.style.setProperty('--r', RARE[k.rare]); d.append(g, n); return d; }));
   $('won').textContent = ''; $('wonsub').textContent = ''; $('again').disabled = $('reelclose').disabled = true; $('reel').hidden = false;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, end = -(WIN * TILE + TILE / 2 + (Math.random() - .5) * TILE * .7), an = track.animate(calm ? [{ transform: `translateX(${end}px)`, opacity: 0 }, { transform: `translateX(${end}px)`, opacity: 1 }] : [{ transform: 'translateX(-88px)' }, { transform: `translateX(${end}px)` }], { duration: calm ? 900 : 5200, easing: 'cubic-bezier(.08,.68,.12,1)', fill: 'forwards' });
   let tick = 0; const iv = setInterval(() => { const x = new DOMMatrix(getComputedStyle(track).transform).m41, n = Math.floor(-x / TILE); if (n !== tick) { tick = n; tone(900, .03, .1, 'square'); } }, 30);
   an.finished.catch(() => {}).then(() => {
-    clearInterval(iv); opening = false; $('won').textContent = s.name; $('won').style.color = RARE[s.rare]; $('wonsub').textContent = limits.rares[s.rare] + (m.dup ? ` · 이미 있어서 철 ${m.back} 돌려받음` : ' · 새 스킨! 스킨 탭에서 입힐 수 있어요');
+    clearInterval(iv); opening = false; $('won').textContent = s.name; $('won').style.color = RARE[s.rare]; $('wonsub').textContent = limits.rares[s.rare] + (m.dup ? ` · 이미 있어서 철 ${m.back} 돌려받음` : s.only === undefined ? ' · 새 스킨! 스킨 탭에서 입힐 수 있어요' : ` · 새 스킨! 스킨 탭의 ${WEAPONS[s.only].name}에 입힐 수 있어요`); if (s.only !== undefined) skinW = s.only;
     const c = limits.cases[lastCase]; $('again').textContent = `한 번 더 (철 ${c.price})`; $('again').disabled = prof.iron < c.price; $('reelclose').disabled = false; [523, 659, 784, 1046, 1318].slice(0, s.rare + 1).forEach((f, i) => setTimeout(() => tone(f, .3, .22, 'triangle'), i * 110));
   });
 }

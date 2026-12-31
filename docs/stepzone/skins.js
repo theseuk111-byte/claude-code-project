@@ -44,9 +44,11 @@ const DRAW = {
   ice(g, r) { fill(g, '#9fdcf2'); for (let i = 0; i < 90; i++) { const x = r() * S, y = r() * S, z = 40 + r() * 70; g.fillStyle = ['rgba(255,255,255,.55)', 'rgba(64,160,215,.45)', 'rgba(200,240,255,.6)', 'rgba(24,104,170,.35)'][i & 3]; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .3) * z, y + z); g.lineTo(x + z * .7, y + (r() - .5) * z); g.fill(); } },
   galaxy(g, r) { fill(g, '#0d0a26'); for (let i = 0; i < 26; i++) { const x = r() * S, y = r() * S, z = 60 + r() * 110, l = g.createRadialGradient(x, y, 0, x, y, z); l.addColorStop(0, ['rgba(190,60,220,.6)', 'rgba(40,110,240,.6)', 'rgba(255,90,160,.45)'][i % 3]); l.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = l; g.fillRect(0, 0, S, S); } for (let i = 0; i < 330; i++) { g.fillStyle = `rgba(255,255,255,${.4 + r() * .6})`; const z = r() < .06 ? 6 : 1 + r() * 3; g.beginPath(); g.arc(r() * S, r() * S, z / 1.6, 0, 6.283); g.fill(); } },
   gold(g, r) { grad(g, ['#ffd568', '#e9a820', '#ffe28e', '#e0a01c', '#ffd568']); g.strokeStyle = 'rgba(120,70,0,.4)'; g.lineWidth = 4; for (let i = 0; i < 11; i++) { const x = r() * S, y = r() * S; for (let k = 1; k < 4; k++) { g.beginPath(); g.arc(x, y, k * 15, r() * 3, 3 + r() * 3); g.stroke(); } } },
-  rainbow(g) { grad(g, ['#ff3d4f', '#ff9a2e', '#ffe23d', '#3ddc6a', '#2fb7ff', '#8a5cff', '#ff4fc3', '#ff3d4f']); }
+  rainbow(g) { grad(g, ['#ff3d4f', '#ff9a2e', '#ffe23d', '#3ddc6a', '#2fb7ff', '#8a5cff', '#ff4fc3', '#ff3d4f']); },
+  karambit(g) { grad(g, ['#ffb42e', '#ff5d6c', '#c22fd0', '#5a35e0', '#c22fd0', '#ffb42e']); },
+  balisong(g) { grad(g, ['#0e2b6e', '#1c7fe0', '#4ff0e0', '#1c7fe0', '#0e2b6e']); }
 };
-const FEEL = { gold: [.2, .95], rainbow: [.22, .6], ice: [.14, .35], galaxy: [.24, .4], tiger: [.35, .3], bolt: [.3, .5], lava: [.45, .25] };
+const FEEL = { gold: [.2, .95], rainbow: [.22, .6], karambit: [.2, .7], balisong: [.2, .7], ice: [.14, .35], galaxy: [.24, .4], tiger: [.35, .3], bolt: [.3, .5], lava: [.45, .25] };
 const GLOW = { grid: '#ffffff', lava: '#ffffff' };
 const cache = {};
 export function skinMat(key) {

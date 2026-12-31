@@ -20,7 +20,10 @@ export const WEAPONS = [
   G({ name: '고폭 수류탄', kind: 'nade', model: 'bignade', price: 500, dmg: 160, rate: .8, mag: 3, reload: 40, range: 8, desc: '3개. 더 큰 폭발, 40초마다 충전' })
 ];
 // ---- 스킨: 역시 맨 끝에만 추가 ----
-const SKINS = [['sand', '모래 위장', 0], ['forest', '숲 위장', 0], ['snow', '눈 위장', 0], ['stripe', '파란 줄무늬', 0], ['diag', '주황 사선', 0], ['hex', '벌집', 1], ['check', '체크무늬', 1], ['city', '도시 위장', 1], ['bolt', '붉은 번개', 1], ['wave', '파도', 2], ['tiger', '호랑이', 2], ['grid', '네온 격자', 2], ['sakura', '벚꽃', 2], ['lava', '용암', 3], ['ice', '얼음 결정', 3], ['galaxy', '은하수', 3], ['gold', '순금', 4], ['rainbow', '무지개', 4]].map(([key, name, rare]) => ({ key, name, rare }));
+const SKINS = [['sand', '모래 위장', 0], ['forest', '숲 위장', 0], ['snow', '눈 위장', 0], ['stripe', '파란 줄무늬', 0], ['diag', '주황 사선', 0], ['hex', '벌집', 1], ['check', '체크무늬', 1], ['city', '도시 위장', 1], ['bolt', '붉은 번개', 1], ['wave', '파도', 2], ['tiger', '호랑이', 2], ['grid', '네온 격자', 2], ['sakura', '벚꽃', 2], ['lava', '용암', 3], ['ice', '얼음 결정', 3], ['galaxy', '은하수', 3], ['gold', '순금', 4], ['rainbow', '무지개', 4],
+  // 네 번째 값이 있으면 그 무기에만 입힐 수 있고 모양까지 바뀐다 (1 = 기본 칼)
+  ['karambit', '카람빗', 2, 1], ['balisong', '발리송', 2, 1]].map(([key, name, rare, only]) => ({ key, name, rare, only }));
+const fits = (s, w) => SKINS[s].only === undefined || SKINS[s].only === w;
 const REFUND = [30, 60, 120, 300, 1000];
 const CASES = [{ name: '기본 케이스', price: 150, odds: [55, 27, 12, 5, 1] }, { name: '고급 케이스', price: 500, odds: [20, 35, 28, 13, 4] }];
 
@@ -43,7 +46,7 @@ export function cleanProfile(p) {
   const int = (v, a, b, d) => Number.isInteger(v) && v >= a && v <= b ? v : d, list = (v, n) => [...new Set(Array.isArray(v) ? v.filter(x => Number.isInteger(x) && x >= 0 && x < n) : [])];
   const owned = [...new Set([0, 1, 2, ...list(p?.owned, W.length)])], skins = list(p?.skins, SKINS.length), l = Array.isArray(p?.load) ? p.load : [];
   const slot = (i, kind, d) => owned.includes(l[i]) && W[l[i]].kind === kind ? l[i] : d;
-  return { iron: int(p?.iron, 0, 1e7, 100), owned, skins, load: [slot(0, 'gun', 0), -1, slot(2, 'melee', 1), slot(3, 'nade', 2)], skin: W.map((_, i) => skins.includes(p?.skin?.[i]) ? p.skin[i] : -1) };
+  return { iron: int(p?.iron, 0, 1e7, 100), owned, skins, load: [slot(0, 'gun', 0), -1, slot(2, 'melee', 1), slot(3, 'nade', 2)], skin: W.map((_, i) => skins.includes(p?.skin?.[i]) && fits(p.skin[i], i) ? p.skin[i] : -1) };
 }
 
 // ---------- 벡터 ----------
@@ -182,7 +185,7 @@ export class Game {
     const pool = SKINS.map((_, i) => i).filter(i => SKINS[i].rare === rare), s = pool[pick(pool.length)], dup = p.skins.includes(s), back = dup ? REFUND[rare] : 0;
     p.iron += back - k.price; if (!dup) p.skins.push(s); this.send(e, { t: 'case', c, skin: s, dup, back }); this.sendProfile(e);
   }
-  setSkin(e, w, s) { const p = e.prof; if (!e.room.lobby || !W[w] || W[w].kind === 'nade' || !p.owned.includes(w) || (s !== -1 && !p.skins.includes(s))) return; p.skin[w] = s; e.room.dirty = true; this.sendProfile(e); }
+  setSkin(e, w, s) { const p = e.prof; if (!e.room.lobby || !W[w] || W[w].kind === 'nade' || !p.owned.includes(w) || (s !== -1 && (!p.skins.includes(s) || !fits(s, w)))) return; p.skin[w] = s; e.room.dirty = true; this.sendProfile(e); }
 
   // ---------- 파티: 첫 번째가 파티장 ----------
   find(id) { for (const r of this.rooms) for (const e of r.ents) if (e.id === id && !e.bot) return e; return null; }

@@ -22,7 +22,11 @@ export const WEAPONS = [
 // ---- 스킨: 역시 맨 끝에만 추가 ----
 const SKINS = [['sand', '모래 위장', 0], ['forest', '숲 위장', 0], ['snow', '눈 위장', 0], ['stripe', '파란 줄무늬', 0], ['diag', '주황 사선', 0], ['hex', '벌집', 1], ['check', '체크무늬', 1], ['city', '도시 위장', 1], ['bolt', '붉은 번개', 1], ['wave', '파도', 2], ['tiger', '호랑이', 2], ['grid', '네온 격자', 2], ['sakura', '벚꽃', 2], ['lava', '용암', 3], ['ice', '얼음 결정', 3], ['galaxy', '은하수', 3], ['gold', '순금', 4], ['rainbow', '무지개', 4],
   // 네 번째 값이 있으면 그 무기에만 입힐 수 있고 모양까지 바뀐다 (1 = 기본 칼)
-  ['karambit', '카람빗', 2, 1], ['balisong', '발리송', 2, 1]].map(([key, name, rare, only]) => ({ key, name, rare, only }));
+  // 다섯 번째 값은 버프: 그 스킨을 입히면 무기 능력이 이 숫자로 바뀐다
+  ['karambit', '카람빗', 2, 1, { dmg: 100, note: '한 번 베면 처치', desc: '카람빗: 한 번 베면 처치' }],
+  ['balisong', '발리송', 2, 1, { dmg: 60, rate: .25, note: '두 배 빠르게 벤다', desc: '발리송: 두 배 빠르게 벤다. 두 번 베면 처치' }],
+  ['demon', '마왕의 검', 3, 13]].map(([key, name, rare, only, buff]) => ({ key, name, rare, only, buff }));
+const gear = e => { const w = W[e.w], b = e.prof && SKINS[e.prof.skin[e.w]]?.buff; return b ? { ...w, ...b } : w; };
 const fits = (s, w) => SKINS[s].only === undefined || SKINS[s].only === w;
 const REFUND = [30, 60, 120, 300, 1000];
 const CASES = [{ name: '기본 케이스', price: 150, odds: [55, 27, 12, 5, 1] }, { name: '고급 케이스', price: 500, odds: [20, 35, 28, 13, 4] }];
@@ -298,7 +302,7 @@ export class Game {
   parrying(e, now) { return e.alive && now < e.parryUntil && W[e.w].skill === 'parry'; }
   cool(e, w, now) { e.nextFire = Math.max(e.nextFire, now - .1) + w.rate; e.protectUntil = 0; }
   slash(e, o, d, now, at) {
-    const w = W[e.w], r = e.room; this.cool(e, w, now); this.cast(r, { t: 'shot', id: e.id, w: e.w, o: arr(o, 2), e: [] });
+    const w = gear(e), r = e.room; this.cool(e, w, now); this.cast(r, { t: 'shot', id: e.id, w: e.w, o: arr(o, 2), e: [] });
     let best = null, bd = w.range + .4;
     for (const v of r.ents) {
       if (!foe(r, e, v)) continue;

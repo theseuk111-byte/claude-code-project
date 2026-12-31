@@ -46,7 +46,9 @@ const now = () => performance.now() / 1000;
 let clock = null;  // 서버 시계와의 차이
 const inMatch = () => room !== 'lobby' && room !== 'title';
 const frozen = () => kind === 'duel' && snap?.phase === 'ready';
-const W = () => WEAPONS[me.w];
+// 버프가 붙은 스킨을 입히면 그 능력으로 바뀐 무기가 된다
+const geared = new Map(), gear = w => { const s = prof.skin[w] ?? -1, b = limits.skins?.[s]?.buff; if (!b) return WEAPONS[w]; const k = w * 1000 + s; if (!geared.has(k)) geared.set(k, { ...WEAPONS[w], ...b }); return geared.get(k); };
+const W = () => gear(me.w);
 const slots = () => prof.load.filter(w => w >= 0);
 
 // ---------- 소리 (파일 없이 합성) ----------
@@ -446,13 +448,13 @@ function drawShop() {
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === tab));
   if (tab === 'case' || tab === 'skin') { $('goods').className = tab; (tab === 'case' ? drawCases : drawSkins)(el); return; }
   $('goods').className = ''; text('shoptip', tab === 'gun' ? '총은 한 자루만 장착할 수 있습니다. 철은 처치, 라운드 승리, 경기 승리로 얻습니다.' : '철은 처치, 라운드 승리, 경기 승리로 얻습니다. 어려운 상대일수록 많이 줍니다.');
-  const list = WEAPONS.map((w, i) => ({ ...w, i })).filter(w => w.kind === tab).sort((a, b) => a.price - b.price);
+  const list = WEAPONS.map((w, i) => ({ ...gear(i), i })).filter(w => w.kind === tab).sort((a, b) => a.price - b.price);
   const y = $('goods').scrollTop;
   $('goods').replaceChildren(...list.map(w => {
     const own = prof.owned.includes(w.i), at = prof.load.indexOf(w.i), c = el('article', at >= 0 ? 'eq' : ''), img = el('img'); img.src = icon(w.model, skinKey(w.i)); img.alt = '';
     const stats = el('dl'), st = (n, v, f) => { const d = el('dd'), b = el('i'); b.style.width = clamp(f, .04, 1) * 100 + '%'; d.append(b); d.title = String(v); stats.append(el('dt', '', n), d, el('dd', 'v', v)); };
     st('피해', w.pellets > 1 ? `${w.dmg}×${w.pellets}` : w.dmg, w.dmg * w.pellets / (w.kind === 'nade' ? 160 : 115));
-    if (w.kind === 'gun') { st('연사', `${Math.round(60 / w.rate)}/분`, .07 / w.rate); st('탄창', w.mag, w.mag / 50); } else if (w.kind === 'melee') st('길이', w.range + 'm', w.range / 3.2); else { st('범위', w.range + 'm', w.range / 8); st('개수', w.mag, w.mag / 3); st('충전', w.reload + '초', w.reload / 60); }
+    if (w.kind === 'gun') { st('연사', `${Math.round(60 / w.rate)}/분`, .07 / w.rate); st('탄창', w.mag, w.mag / 50); } else if (w.kind === 'melee') { st('길이', w.range + 'm', w.range / 3.2); st('속도', (1 / w.rate).toFixed(1) + '/초', .25 / w.rate); } else { st('범위', w.range + 'm', w.range / 8); st('개수', w.mag, w.mag / 3); st('충전', w.reload + '초', w.reload / 60); }
     const act = el('div', 'act'), btn = (x, f, dis, cls) => { const b = el('button', cls, x); b.type = 'button'; b.disabled = !!dis; b.onclick = f; act.append(b); };
     if (!own) btn(prof.iron >= w.price ? `철 ${w.price.toLocaleString()}로 사기` : `철 ${w.price.toLocaleString()} (${(w.price - prof.iron).toLocaleString()} 부족)`, () => send({ t: 'buy', w: w.i }), prof.iron < w.price, 'buy');
     else btn(at >= 0 ? '장착 중' : '장착', () => send({ t: 'equip', w: w.i }), at >= 0);
@@ -471,7 +473,7 @@ function drawSkins(el) {
   const card = (s, i) => {
     const own = i < 0 || prof.skins.includes(i), on = (prof.skin[skinW] ?? -1) === i, c = el('article', (on ? 'eq' : '') + (own ? '' : ' lock')), img = el('img'), b = el('button', '', on ? '적용 중' : own ? '적용' : '케이스에서 획득');
     img.src = icon(WEAPONS[skinW].model, s?.key); img.alt = ''; c.style.setProperty('--r', s ? RARE[s.rare] : '#8f989c'); b.type = 'button'; b.disabled = on || !own; b.onclick = () => send({ t: 'skin', w: skinW, s: i });
-    c.append(img, el('h3', '', s ? s.name : '기본'), el('p', 'rare', s ? limits.rares[s.rare] : '스킨 없음'), b); return c;
+    c.append(img, el('h3', '', s ? s.name : '기본'), el('p', 'rare', s ? limits.rares[s.rare] + (s.buff ? ' · ' + s.buff.note : '') : '스킨 없음'), b); return c;
   };
   const order = limits.skins.map((s, i) => [s, i]).filter(([s]) => s.only === undefined || s.only === skinW).sort((a, b) => prof.skins.includes(b[1]) - prof.skins.includes(a[1]) || b[0].rare - a[0].rare);
   $('goods').replaceChildren(chips, card(null, -1), ...order.map(([s, i]) => card(s, i))); $('goods').scrollTop = y;
@@ -482,7 +484,7 @@ function drawCases(el) {
     const a = el('article'), box = el('div', 'box' + i), odds = el('ul'), b = el('button', 'buy', prof.iron >= c.price ? `철 ${c.price}로 열기` : `철 ${c.price} (${c.price - prof.iron} 부족)`);
     c.odds.forEach((p, r) => { const l = el('li'); l.style.setProperty('--r', RARE[r]); l.append(el('span', '', limits.rares[r]), el('b', '', p + '%')); odds.append(l); });
     b.type = 'button'; b.disabled = prof.iron < c.price; b.onclick = () => openCase(i); a.append(box, el('h3', '', c.name), odds, b); return a;
-  }), el('p', 'note', `이미 가진 스킨이 나오면 철로 돌려받습니다 (${limits.rares.map((r, i) => r + ' ' + limits.refund[i]).join(', ')}). 스킨은 모든 총과 칼에 입힐 수 있습니다. 카람빗과 발리송은 기본 칼의 모양을 바꾸는 스킨이라 기본 칼에만 입힙니다.`));
+  }), el('p', 'note', `이미 가진 스킨이 나오면 철로 돌려받습니다 (${limits.rares.map((r, i) => r + ' ' + limits.refund[i]).join(', ')}). 스킨은 모든 총과 칼에 입힐 수 있습니다. 카람빗과 발리송은 기본 칼에만, 마왕의 검은 카타나에만 입힙니다. 카람빗과 발리송을 입히면 칼이 더 세집니다.`));
 }
 function openCase(i) { if (opening || prof.iron < limits.cases[i].price) return; opening = true; lastCase = i; send({ t: 'case', c: i }); setTimeout(() => { if ($('reel').hidden) opening = false; }, 3000); }
 function spin(m) {

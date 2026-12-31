@@ -46,10 +46,11 @@ const DRAW = {
   gold(g, r) { grad(g, ['#ffd568', '#e9a820', '#ffe28e', '#e0a01c', '#ffd568']); g.strokeStyle = 'rgba(120,70,0,.4)'; g.lineWidth = 4; for (let i = 0; i < 11; i++) { const x = r() * S, y = r() * S; for (let k = 1; k < 4; k++) { g.beginPath(); g.arc(x, y, k * 15, r() * 3, 3 + r() * 3); g.stroke(); } } },
   rainbow(g) { grad(g, ['#ff3d4f', '#ff9a2e', '#ffe23d', '#3ddc6a', '#2fb7ff', '#8a5cff', '#ff4fc3', '#ff3d4f']); },
   karambit(g) { grad(g, ['#ffb42e', '#ff5d6c', '#c22fd0', '#5a35e0', '#c22fd0', '#ffb42e']); },
+  demon(g, r) { fill(g, '#130c10'); for (const [w, c] of [[26, 'rgba(150,0,20,.5)'], [11, '#e0141c'], [4, '#ff8a4a']]) { const q = rng(41); g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; for (let i = 0; i < 9; i++) { let x = q() * S, y = q() * S; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += 20 + q() * 70; y += (q() - .5) * 120; g.lineTo(x, y); } g.stroke(); } } },
   balisong(g) { grad(g, ['#0e2b6e', '#1c7fe0', '#4ff0e0', '#1c7fe0', '#0e2b6e']); }
 };
-const FEEL = { gold: [.2, .95], rainbow: [.22, .6], karambit: [.2, .7], balisong: [.2, .7], ice: [.14, .35], galaxy: [.24, .4], tiger: [.35, .3], bolt: [.3, .5], lava: [.45, .25] };
-const GLOW = { grid: '#ffffff', lava: '#ffffff' };
+const FEEL = { gold: [.2, .95], rainbow: [.22, .6], karambit: [.2, .7], balisong: [.2, .7], demon: [.3, .5], ice: [.14, .35], galaxy: [.24, .4], tiger: [.35, .3], bolt: [.3, .5], lava: [.45, .25] };
+const GLOW = { grid: '#ffffff', lava: '#ffffff', demon: '#ffffff' };
 const cache = {};
 export function skinMat(key) {
   if (cache[key]) return cache[key];

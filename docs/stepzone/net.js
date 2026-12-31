@@ -5,7 +5,7 @@ import { Game, MAX_HUMANS } from './server.js';
 
 const PREFIX = 'stepzone-kr-', TOPIC = 'stepzone-kr/v1/', WAIT = 20000, RELAY_AFTER = 5000, PUBLIC = 4;  // 공개 로비 수
 // 게임 규칙이 바뀌면 이 숫자를 올린다. 옛 버전을 켜 둔 사람과 새 버전이 한 공개 로비에서 섞이지 않는다
-const RULE = 4, pubName = n => 'r' + RULE + 'pub' + n, HALL = 'lobby' + RULE;
+const RULE = 5, pubName = n => 'r' + RULE + 'pub' + n, HALL = 'lobby' + RULE;
 const BROKERS = ['wss://public:public@public.cloud.shiftr.io', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
 const newCode = () => String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
 const rid = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');

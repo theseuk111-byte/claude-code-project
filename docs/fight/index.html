@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>애니 파이널 격투</title>
+<link rel="icon" href="icon.svg">
+<meta name="description" content="기술을 사고 캐릭터를 골라 사람들과 5라운드로 싸우는 3D 애니풍 격투 게임. 설치 없이 바로 합니다.">
+<meta name="claude:search" content="애니 파이널 격투는 브라우저에서 하는 3D 애니풍 격투 게임이다. 로비를 걸어 다니며 체력과 전용 기술이 다른 캐릭터를 고르거나 기술을 사서 장착한 뒤, 접속한 사람이나 봇과 난투·1대1 대결을 한다. 만화 같은 외곽선 캐릭터, 빔·검기·순간이동·필살기가 있는 온라인 대전 액션, anime arena fighting battlegrounds game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gothic+A1:wght@500;700;900&display=swap">
+<style>
+:root{--ink:#17131f;--paper:#fff;--red:#ff2e4d;--sky:#22a7f0;--sun:#ffd23c;--mute:#625d70}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;color-scheme:light}
+body{background:#49b9f5;color:var(--ink);font:500 16px/1.5 "Gothic A1","Apple SD Gothic Neo","Malgun Gothic",sans-serif;user-select:none;-webkit-user-select:none}
+h1,h2,.big{font-family:"Black Han Sans","Gothic A1","Malgun Gothic",sans-serif;font-weight:400;line-height:1.05;margin:0}
+p{margin:0}[hidden]{display:none!important}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:0}
+button{font:inherit;font-weight:700;line-height:1.2;color:var(--ink);background:var(--paper);border:3px solid var(--ink);border-radius:4px;min-height:44px;padding:8px 16px;cursor:pointer;touch-action:manipulation}
+button:hover{background:#ffe9a0}button:active{transform:translateY(2px)}button:disabled{opacity:.45;cursor:default}
+button.go{background:var(--red);color:#fff}button.go:hover{background:#e01737}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+input{font:inherit;font-weight:700;line-height:1.2;border:3px solid var(--ink);border-radius:4px;min-height:44px;padding:8px 12px;background:#fff;color:var(--ink);width:100%;user-select:text;-webkit-user-select:text}
+#tags,#nums{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;left:0;top:0;text-align:center;font-weight:900;font-size:14px;color:#fff;text-shadow:0 0 3px #000,0 1px 3px #000,0 0 2px #000;white-space:nowrap;will-change:transform}
+.tag i{display:block;width:74px;height:8px;margin:2px auto 0;background:#17131f;border:2px solid #17131f;border-radius:2px}.tag i b{display:block;height:100%;background:var(--red)}
+.dn{position:absolute;font-family:"Black Han Sans",sans-serif;font-size:26px;color:#fff;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;animation:dn .8s ease-out forwards}
+.dn.h{font-size:42px;color:var(--sun)}.dn.m{color:#ff8295}
+@keyframes dn{0%{transform:translate(-50%,0) scale(1.7)}20%{transform:translate(-50%,-14px) scale(1)}100%{transform:translate(-50%,-64px);opacity:0}}
+#start{position:fixed;inset:0;display:flex;align-items:center;padding:24px clamp(20px,7vw,110px)}
+#start>div{width:min(440px,100%)}
+#start h1{font-size:clamp(58px,11vw,118px);color:#fff;-webkit-text-stroke:12px var(--ink);paint-order:stroke fill;transform:rotate(-4deg);transform-origin:left;margin-bottom:26px;line-height:.92}
+#start h1 span{display:block;font-size:.62em}
+#start form{background:#fff;border:3px solid var(--ink);border-radius:4px;padding:18px;display:grid;gap:10px}
+#start .go{font-size:20px;min-height:54px}
+#top{position:fixed;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:12px;flex-wrap:wrap;pointer-events:none}
+#top>*{pointer-events:auto}#top .id{background:var(--ink);color:#fff;padding:8px 14px;border-radius:4px;font-weight:700;display:flex;gap:14px;min-height:44px;align-items:center}
+.coin{color:var(--sun);font-weight:900;font-variant-numeric:tabular-nums}
+#top .sp{flex:1;pointer-events:none}
+claude-share{--claude-height:44px;--claude-background:#fff;--claude-color:#17131f}
+#prompt{position:fixed;left:50%;bottom:148px;transform:translateX(-50%);background:var(--sun)}
+#bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:9px;align-items:flex-end}
+.sk{position:relative;width:64px;height:64px;padding:0;overflow:hidden;border-radius:8px;display:grid;place-items:center;color:#fff}
+.sk:hover{filter:brightness(1.12)}.sk svg,.card svg,.slot svg{width:38px;height:38px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.sk .cd{position:absolute;inset:auto 0 0 0;background:#17131fc9;height:0}.sk .n{position:absolute;inset:0;display:grid;place-items:center;font:400 26px "Black Han Sans",sans-serif;color:#fff}
+.sk kbd{position:absolute;left:3px;top:1px;font:900 13px "Gothic A1",sans-serif;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
+.sk.u{width:78px;height:78px}.sk.u.rdy{box-shadow:0 0 0 4px var(--sun)}
+#hp{position:fixed;left:50%;bottom:104px;transform:translateX(-50%) skewX(-14deg);width:min(400px,82vw);height:24px;background:var(--ink);border:3px solid var(--ink)}
+#hp b,#hp s{position:absolute;left:0;top:0;bottom:0;background:var(--red)}#hp s{background:#fff;transition:width .5s .2s}#hp span{position:absolute;inset:0;transform:skewX(14deg);text-align:center;color:#fff;font-weight:900;font-size:14px;line-height:18px}
+#score{position:fixed;right:12px;top:68px;width:200px;background:#17131fd9;color:#fff;border-radius:4px;padding:10px 12px;font-size:14px;font-weight:700}
+#score div{display:grid;grid-template-columns:1fr 24px 34px;gap:6px;line-height:1.7}#score span+span{text-align:right}#score .hd{color:#c9c4d6}
+#rd{position:fixed;left:50%;top:12px;transform:translateX(-50%);display:flex;align-items:center;gap:7px;background:#17131f;color:#fff;border-radius:4px;padding:0 14px;height:44px;pointer-events:none;white-space:nowrap}#rd b{font:400 22px/1 "Black Han Sans",sans-serif;margin-right:5px}#rd i{width:15px;height:15px;border:2px solid #fff;transform:skewX(-14deg)}#rd .ok{background:#fff}#rd .now{background:var(--red)}
+.coarse #rd{top:98px;left:12px;transform:none;height:34px;padding:0 10px}#score span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#score .me{color:var(--sun)}
+#feed{position:fixed;left:12px;top:72px;display:grid;gap:4px;justify-items:start;pointer-events:none}#feed p{background:#17131fd9;color:#fff;font-weight:700;font-size:14px;padding:4px 10px;border-radius:4px}
+#msg{position:fixed;left:0;right:0;top:24%;text-align:center;font-family:"Black Han Sans",sans-serif;font-size:clamp(34px,7vw,64px);line-height:1.1;color:#fff;-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;pointer-events:none;padding:0 16px}
+#cut{position:fixed;left:-10%;right:-10%;top:32%;height:128px;transform:rotate(-5deg);display:grid;place-items:center;color:#fff;font:400 clamp(38px,9vw,84px)/1 "Black Han Sans",sans-serif;pointer-events:none;-webkit-text-stroke:10px var(--ink);paint-order:stroke fill;border-block:6px solid var(--ink)}
+#cut.on{animation:cut .95s both}@keyframes cut{0%{clip-path:inset(0 100% 0 0)}18%{clip-path:inset(0)}75%{clip-path:inset(0)}100%{clip-path:inset(0 0 0 100%)}}
+#combo{position:fixed;right:5vw;top:42%;color:#fff;font:400 50px/1 "Black Han Sans",sans-serif;-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;pointer-events:none;transform:rotate(-6deg)}
+#hurt{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 30px var(--red);opacity:0}
+#panel{position:fixed;inset:0;background:#17131f8c;display:grid;place-items:center;padding:12px}
+#panel.side{background:none;place-items:center end;pointer-events:none}.side #box{width:min(440px,100%);pointer-events:auto}
+#box{background:#fff;border:4px solid var(--ink);border-radius:6px;width:min(1020px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;position:relative}
+#box header{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:14px;padding:12px 18px;background:var(--red);color:#fff;border-bottom:4px solid var(--ink)}#box header h2{font-size:32px;flex:1}
+#box header .coin{background:var(--ink);padding:6px 12px;border-radius:4px}
+#body{padding:18px;display:grid;gap:18px}
+h3{margin:0 0 8px;font-size:18px;font-weight:900}
+.slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.slot{display:flex;gap:10px;align-items:center;text-align:left;color:#fff;padding:8px 12px;line-height:1.25}.slot:hover{filter:brightness(1.1)}.slot svg{flex:none}.slot small{display:block;font-size:13px}.slot.sel{box-shadow:0 0 0 4px var(--sun)}
+.shop{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px}
+.card{padding:0;overflow:hidden;font-size:14px;display:flex;flex-direction:column}.card .ic{display:grid;place-items:center;height:66px}.card b{padding:6px 4px 0}.card small{font-size:13px;font-weight:700;color:var(--mute);padding-bottom:6px}.card.sel{box-shadow:0 0 0 4px var(--sun)}.card.eq small{color:#0a7a3b}
+#det{position:sticky;top:84px;border:3px solid var(--ink);border-radius:4px;padding:16px;display:grid;gap:10px}#det h2{font-size:28px}#det dl{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:0;font-weight:700}#det dd{margin:0;text-align:right}#det dt{color:var(--mute)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:22px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.ppl{display:grid;gap:6px;max-height:270px;overflow:auto}.ppl>div{display:flex;align-items:center;gap:8px;border-bottom:2px solid #e4e1ea;padding:4px 0}.ppl span{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis}.ppl small{color:var(--mute);font-size:14px}
+.sw{width:44px;height:44px;padding:0;min-height:0}.sw.sel,.op.sel{box-shadow:0 0 0 4px var(--sun)}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:7px 6px;border-bottom:2px solid #e4e1ea}td:last-child,th:last-child{text-align:right}tr.me{font-weight:900;color:#d5102f}
+.mut{color:var(--mute);font-size:15px}
+.note{background:#ffe9a0;border:3px solid var(--ink);border-radius:4px;padding:10px 14px;margin-bottom:14px}.note b{flex:1 1 200px}
+.chs{display:grid;grid-template-columns:1fr 1fr;gap:9px}.chs small,.mvr small{display:block;font-size:14px;font-weight:700;color:var(--mute)}.chs button{text-align:left;padding:8px 12px}
+.stat{display:grid;grid-template-columns:44px 1fr 46px;gap:10px;align-items:center;font-weight:700;margin-top:6px}.stat i{height:14px;background:#e4e1ea;border:2px solid var(--ink)}.stat i b{display:block;height:100%;background:var(--red)}.stat>b{text-align:right}
+.mvr{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:2px solid #e4e1ea}.mvr p{flex:1;line-height:1.35}.mvr button{flex:none;padding:8px 10px}.ic svg{width:32px;height:32px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.mvr .ic{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:6px}
+#stick{position:fixed;left:22px;bottom:26px;width:128px;height:128px;border-radius:50%;background:#17131f55;border:3px solid #fff9;touch-action:none}#stick i{position:absolute;left:36px;top:36px;width:50px;height:50px;border-radius:50%;background:#fff}
+#acts{position:fixed;right:14px;bottom:18px;width:214px;height:214px;pointer-events:none}#acts button{position:absolute;border-radius:50%;padding:0;pointer-events:auto;touch-action:none;font-size:14px}
+.coarse #bar{left:auto;right:12px;bottom:236px;transform:none;gap:6px}.coarse .sk{width:52px;height:52px}.coarse .sk.u{width:60px;height:60px}.coarse .sk kbd{display:none}
+.coarse #hp{bottom:auto;top:66px;left:12px;transform:skewX(-14deg);width:min(230px,50vw)}  .coarse #feed{top:140px}.coarse #score{width:158px;font-size:13px}.coarse #prompt{bottom:308px}
+@media(max-height:480px){.coarse #bar{bottom:12px;right:236px}.coarse #prompt{bottom:80px}#start h1{font-size:46px;margin-bottom:12px;-webkit-text-stroke-width:8px}#start{padding-block:8px}}
+@media(max-width:760px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}#start>div{height:100%;display:flex;flex-direction:column;justify-content:space-between}#panel.side{place-items:end center}.side #box{max-height:58%}.shop,.two{grid-template-columns:minmax(0,1fr)}.slots{grid-template-columns:1fr 1fr}#det{position:static;order:-1}#top button{padding:8px 11px}#box header h2{font-size:26px}#body{padding:14px}}
+@media(prefers-reduced-motion:reduce){.dn,#cut.on{animation-timing-function:step-end}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="-1" aria-label="게임 화면"></canvas>
+<div id="tags"></div><div id="nums"></div><div id="hurt"></div>
+<div id="hud" hidden>
+  <div id="top"><div class="id"><span id="nm"></span><span class="coin" id="cn"></span></div><button id="bchar">캐릭터</button><button id="bskill">기술 상점</button><button id="bfight" class="go">대전</button><button id="blook">꾸미기</button><button id="bopt">설정</button><span class="sp"></span><button id="bcopy">친구 초대</button><button id="bout" hidden>메뉴</button></div>
+  <div id="feed"></div><div id="score" hidden></div><div id="rd" hidden></div>
+  <button id="prompt" hidden></button>
+  <div id="hp" hidden><s></s><b></b><span></span></div>
+  <div id="bar"></div>
+  <div id="touch" hidden><div id="stick"><i></i></div><div id="acts"><button id="ta" class="go" style="right:0;bottom:0;width:92px;height:92px;font-size:18px">공격</button><button id="tj" style="right:104px;bottom:0;width:66px;height:66px">점프</button><button id="td" style="right:90px;bottom:76px;width:66px;height:66px">회피</button><button id="tg" style="right:6px;bottom:104px;width:66px;height:66px">방어</button></div></div>
+</div>
+<div id="msg"></div><div id="cut" hidden></div><div id="combo"></div>
+<div id="start"><div><h1>애니 <span>파이널 격투</span></h1><form id="sf"><label for="nick"><b>내 이름</b></label><input id="nick" maxlength="10" autocomplete="off" placeholder="다른 사람에게 보이는 이름"><p class="mut">이름은 접속한 모두에게 보입니다. 실명은 쓰지 마세요.</p><button class="go" id="sgo" disabled>불러오는 중</button></form></div></div>
+<div id="panel" hidden><div id="box" role="dialog" aria-modal="true" aria-labelledby="pt"><header><h2 id="pt"></h2><span class="coin" id="pc"></span><button id="px">닫기</button></header><div id="body"></div></div></div>
+<script>addEventListener('error',e=>{if(!window.READY){const b=document.getElementById('sgo');b.textContent='게임을 불러오지 못했습니다. 새로고침해 주세요'}},true)</script>
+<script>window.SITE = 1</script>
+<script src="../vendor/peerjs.min.js"></script>
+<script src="../vendor/mqtt.min.js"></script>
+<script src="net.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

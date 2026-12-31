@@ -4,6 +4,8 @@
 import { Game, MAX_HUMANS } from './server.js';
 
 const PREFIX = 'stepzone-kr-', TOPIC = 'stepzone-kr/v1/', WAIT = 20000, RELAY_AFTER = 5000, PUBLIC = 4;  // 공개 로비 수
+// 게임 규칙이 바뀌면 이 숫자를 올린다. 옛 버전을 켜 둔 사람과 새 버전이 한 공개 로비에서 섞이지 않는다
+const RULE = 3, pubName = n => 'r' + RULE + 'pub' + n, HALL = 'lobby' + RULE;
 const BROKERS = ['wss://public:public@public.cloud.shiftr.io', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
 const newCode = () => String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
 const rid = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -34,7 +36,7 @@ export function connect({ data, deliver, profile, status }) {
     let q = [], seq = 0, last = null, sent = 0, heard = 0, rcv = 0, owe = false;
     return {
       relay: true, open: true, rush: false,
-      send(m) { const at = performance.now(); if (m.t === 'snap' || m.t === 's') { last = m; return; } if (m.t === 'f' && last) { q.push([++seq, last, at]); last = null; } q.push([++seq, m, at]); this.rush = true; if (q.length > 400) q.shift(); },
+      send(m) { const at = performance.now(); if (m.t === 'snap' || m.t === 's') { last = m; return; } if ((m.t === 'f' || m.t === 'k') && last) { q.push([++seq, last, at]); last = null; } q.push([++seq, m, at]); this.rush = true; if (q.length > 400) q.shift(); },
       flush() {
         if (!this.open) return; const t = performance.now(); q = q.filter(e => t - e[2] < (SHORT[e[1].t] ?? 30000)); if (!q.length && !last && !owe) return;
         all({ n: ++sent, a: rcv, q: q.slice(0, 40).map(e => [e[0], e[1]]), ...(last && { l: last }) }); last = null; owe = false; this.rush = false;
@@ -62,10 +64,10 @@ export function connect({ data, deliver, profile, status }) {
   }
   const hear = (c, m) => { c.seen = performance.now(); if (guests.has(c) && m && typeof m === 'object') game?.onMessage(c, m); };
   function openRoom(my, ready_) {
-    if (my !== turn) return; const want = pub ? 'pub' + pub : newCode();
+    if (my !== turn) return; const want = pub ? pubName(pub) : newCode();
     const relay = () => {  // 코드가 정해진 뒤에 중계 서버에서도 기다린다
       const byId = new Map();
-      openBrokers(my, () => TOPIC + want + '/h', c => { if (pub) c.subscribe(TOPIC + 'lobby/+', { qos: 0 }); if (!code) { code = want; report(); } }, (client, m) => {
+      openBrokers(my, () => TOPIC + want + '/h', c => { if (pub) c.subscribe(TOPIC + HALL + '/+', { qos: 0 }); if (!code) { code = want; report(); } }, (client, m) => {
         if (m.lob) { heardLobby(m); return; }
         if (typeof m.i !== 'string' || !/^[0-9a-f]{16}$/.test(m.i)) return; let g = byId.get(m.i);
         if (m.hi) {
@@ -93,17 +95,17 @@ export function connect({ data, deliver, profile, status }) {
   // 로비 자리(이름)를 먼저 맡아 본다. 비어 있으면 내가 열고, 누가 쓰고 있으면 그 로비로 들어간다.
   // 가득 찼거나 대답이 없으면 다음 번호로 간다
   function autoJoin(n) {
-    if (n > PUBLIC) { startHost(); return; } if (!window.Peer || only === 'relay') { joinRoom('pub' + n, n); return; }
-    drop(); pub = n; state = 'joining'; err = ''; report(); const my = turn, p = peer = new window.Peer(PREFIX + 'pub' + n);
-    const taken = () => { if (my === turn) joinRoom('pub' + n, n); }, late = setTimeout(taken, 5000);
+    if (n > PUBLIC) { startHost(); return; } if (!window.Peer || only === 'relay') { joinRoom(pubName(n), n); return; }
+    drop(); pub = n; state = 'joining'; err = ''; report(); const my = turn, p = peer = new window.Peer(PREFIX + pubName(n));
+    const taken = () => { if (my === turn) joinRoom(pubName(n), n); }, late = setTimeout(taken, 5000);
     p.on('open', () => { if (my !== turn) return; clearTimeout(late); peer = null; startHost(n, p); });
     p.on('error', () => { clearTimeout(late); taken(); });
   }
   // 로비를 연 사람은 자기 로비를 알린다. 혼자 있는 사람은 그 소식을 듣고 사람이 있는 쪽으로 옮긴다
-  function announce() { const t = JSON.stringify({ lob: pub, c: guests.size + 1, h: hid }); for (const b of brokers) if (b.connected) b.publish(`${TOPIC}lobby/${pub}`, t, { qos: 0 }); }
+  function announce() { const t = JSON.stringify({ lob: pub, c: guests.size + 1, h: hid }); for (const b of brokers) if (b.connected) b.publish(`${TOPIC}${HALL}/${pub}`, t, { qos: 0 }); }
   function heardLobby(m) {
     if (!pub || state !== 'host' || guests.size || where !== 'lobby' || m.h === hid || typeof m.h !== 'string' || !(m.lob >= 1 && m.lob <= PUBLIC) || !(m.c >= 1 && m.c < MAX_HUMANS)) return;
-    if (m.c > 1 || m.lob < pub || (m.lob === pub && m.h < hid)) { tries = 0; joinRoom('pub' + m.lob, m.lob); }
+    if (m.c > 1 || m.lob < pub || (m.lob === pub && m.h < hid)) { tries = 0; joinRoom(pubName(m.lob), m.lob); }
   }
   // ---------- 참가자 ----------
   function joinRoom(want, n = 0) {

@@ -290,7 +290,8 @@ export class Game {
     if (w.kind === 'melee') this.slash(e, o, dirs[0], now, at); else if (w.kind === 'nade') this.throwNade(e, dirs[0], now); else this.shoot(e, o, dirs, now, at, 1);
   }
   // 카타나 스킬: 켜져 있는 동안 날아온 총알이 쏜 사람에게 돌아간다
-  parry(e, now) { if (!e.room.live || !e.alive || W[e.w].skill !== 'parry' || now < e.parryAt - .15) return; e.parryUntil = now + PARRY_TIME; e.parryAt = now + PARRY_COOL; e.protectUntil = 0; this.cast(e.room, { t: 'parry', id: e.id }); }
+  parry(e, now) { if (!e.room.live || !e.alive || W[e.w].skill !== 'parry' || now < e.parryAt - .15) return; e.parryUntil = now + PARRY_TIME + .2;  // 인터넷 지연만큼 조금 넉넉하게
+     e.parryAt = now + PARRY_COOL; e.protectUntil = 0; this.cast(e.room, { t: 'parry', id: e.id }); }
   parrying(e, now) { return e.alive && now < e.parryUntil && W[e.w].skill === 'parry'; }
   cool(e, w, now) { e.nextFire = Math.max(e.nextFire, now - .1) + w.rate; e.protectUntil = 0; }
   slash(e, o, d, now, at) {

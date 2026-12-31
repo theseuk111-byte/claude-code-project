@@ -178,3 +178,4 @@ body:not(.match) .fight,.match .calm{display:none}
 /* 카타나 반사 */
 #ammo.skill{font-size:26px;color:#9df6ff}.touch #ammo.skill{font-size:18px}#pad #baim.skill{background:rgba(60,190,215,.75)}
 .parry #hud:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 90px 18px rgba(90,230,255,.7)}.parry #cross i{background:#9df6ff}
+.parry #hud:after{animation:parry .25s ease-out}@keyframes parry{from{box-shadow:inset 0 0 220px 90px rgba(140,245,255,.9)}}

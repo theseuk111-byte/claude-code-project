@@ -1,0 +1,551 @@
+import * as THREE from 'three';
+import { COLORS, TEAMS, MODES, FONT, buildMap, buildAvatar, holdGun } from './world.js';
+import { buildGun, icon } from './guns.js';
+import { RARE, animateSkins } from './skins.js';
+import { makeNoise, playShot, playFly } from './sounds.js';
+import { RULES } from './server.js';
+import { connect } from './net.js';
+
+const $ = id => document.getElementById(id);
+const store = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* 저장이 막힌 브라우저에서는 그냥 넘어간다 */ } };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+// ---------- 화면 준비 ----------
+const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.autoClear = false;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(75, 1, .06, 200); cam.rotation.order = 'YXZ';
+const gunScene = new THREE.Scene(), gunCam = new THREE.PerspectiveCamera(55, 1, .01, 10);
+gunScene.add(new THREE.HemisphereLight('#ffffff', '#8a7a5a', 2)); { const l = new THREE.DirectionalLight('#fff0d2', 2.4); l.position.set(1, 3, 2); gunScene.add(l); }
+function resize() {
+  const w = innerWidth || 1, h = innerHeight || 1;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75)); renderer.setSize(w, h, false);
+  for (const c of [cam, gunCam]) { c.aspect = w / h; c.updateProjectionMatrix(); }
+}
+addEventListener('resize', resize); resize();
+
+const mapData = await (await fetch('map.json')).json();
+const worlds = { lobby: buildMap(mapData.lobby, 'lobby'), arena: buildMap(mapData.arena, 'arena'), duel: buildMap(mapData.duel, 'duel') };
+let world = worlds.lobby;
+function useWorld(w) { scene.remove(world.group); world = w; scene.add(w.group); scene.background = new THREE.Color(w.sky); scene.fog = new THREE.Fog(w.sky, 45, 130); }
+useWorld(world);
+
+// ---------- 상태 ----------
+const me = { id: 0, pos: new THREE.Vector3(0, 0, 9), vel: new THREE.Vector3(), yaw: 0, pitch: 0, ground: true, alive: true, hp: 100, w: 0, epoch: -1, team: -1, stepOff: 0, low: 0, lowOn: false, slide: 0, slideNext: 0, wantSlide: 0, sx: 0, sz: 0 };
+let party = [], inviteUntil = 0, nadeUntil = 0, panel = 'shop';
+const skinKey = (w, id) => limits.skins?.[(id === undefined ? prof.skin : roster.get(id)?.skin)?.[w] ?? -1]?.key;
+let WEAPONS = [], ammo = [], kind = '', prof = { iron: 0, owned: [], load: [0, -1, 1, 2], skins: [], skin: [] }, shopOpen = false, roundMsg = null, reloadEnd = 0, nextFire = 0, room = 'title', roster = new Map(), snap = null, joined = false, limits = {};
+let sens = +store('sens', 1), volume = +store('vol', .5), ads = 0, bloom = 0, kick = 0, respawnAt = 0, ended = false, locked = false;
+const keys = {}; let mouseL = false, mouseR = false, freeLook = false;
+const avatars = new Map();
+const now = () => performance.now() / 1000;
+let clock = null;  // 서버 시계와의 차이
+const inMatch = () => room !== 'lobby' && room !== 'title';
+const frozen = () => kind === 'duel' && snap?.phase === 'ready';
+const W = () => WEAPONS[me.w];
+const slots = () => prof.load.filter(w => w >= 0);
+
+// ---------- 소리 (파일 없이 합성) ----------
+let ac, noise, master;
+function audioOn() {
+  if (ac) { ac.resume(); return; }
+  ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = volume; master.connect(ac.destination);
+  noise = makeNoise(ac);
+}
+function env(g, v, t) { g.gain.setValueAtTime(v, ac.currentTime); g.gain.exponentialRampToValueAtTime(.0005, ac.currentTime + t); }
+function burst(v, t, f, pan = 0) {
+  if (!ac || v < .005) return;
+  const s = ac.createBufferSource(), l = ac.createBiquadFilter(), g = ac.createGain(), p = ac.createStereoPanner();
+  s.buffer = noise; l.type = 'lowpass'; l.frequency.setValueAtTime(f, ac.currentTime); l.frequency.exponentialRampToValueAtTime(f * .15, ac.currentTime + t); p.pan.value = pan;
+  env(g, v, t); s.connect(l).connect(g).connect(p).connect(master); s.start(0, Math.random() * .5, t + .05);
+}
+function tone(f, t, v, type = 'sine', f2 = f) {
+  if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, ac.currentTime); o.frequency.exponentialRampToValueAtTime(f2, ac.currentTime + t);
+  env(g, v, t); o.connect(g).connect(master); o.start(); o.stop(ac.currentTime + t);
+}
+const panOf = d => clamp((d.x * Math.cos(me.yaw) - d.z * Math.sin(me.yaw)) / (d.length() + 1), -1, 1) * .8;
+// pos가 없으면 내가 쏜 것
+function gunSound(w, pos) {
+  if (!ac) return; const g = WEAPONS[w];
+  if (!pos) { playShot(ac, master, noise, g.model, .8); playFly(ac, master, noise, g.model, .8); return; }
+  const d = pos.clone().sub(me.pos), v = .8 / (1 + d.length() * .09); if (v > .02) playShot(ac, master, noise, g.model, v, panOf(d));
+}
+// 남이 쏜 총알이 내 곁을 지나가면 스치는 소리가 난다
+function whizz(model, o, ends) {
+  if (!ac || !me.alive) return; const ear = me.pos.clone(); ear.y += 1.5; let best = 5, at = null;
+  for (const e of ends) { const q = new THREE.Line3(o, new THREE.Vector3(e[0], e[1], e[2])).closestPointToPoint(ear, true, new THREE.Vector3()), d = q.distanceTo(ear); if (d < best && q.distanceTo(o) > 2) { best = d; at = q; } }
+  if (at) playFly(ac, master, noise, model, .9 * (1 - best / 5), panOf(at.sub(ear)), .02, true);
+}
+// ---------- 서버 연결 ----------
+// 철, 무기, 스킨은 이 브라우저에 저장된다
+let mine = null; try { mine = JSON.parse(store('profile', 'null')); } catch { /* 깨진 저장은 새로 시작 */ }
+let link = { ready: false, online: false, host: true, count: 1 };
+const net = connect({
+  data: mapData, profile: () => mine,
+  deliver: m => { if (Object.hasOwn(on, m.t)) on[m.t](m); },
+  status(s) {
+    link = s; if ($('code')) { roomLink(s); return; }
+    if (joined) return; $('go').disabled = !s.ready; text('go', s.ready ? '로비 입장' : '연결 중…');
+    text('who', !s.ready ? '' : !s.online ? '지금은 혼자 하는 모드입니다. AI 상대와 하는 발판을 쓸 수 있어요.' : s.count > 1 ? `지금 ${s.count}명이 이 페이지를 열고 있어요` : '지금은 혼자예요. 친구가 이 페이지를 열면 로비에서 만납니다.');
+  }
+});
+const send = o => net.send(o);
+// 방 코드로 만나는 버전 (itch.io)
+const goLabel = () => text('go', link.joining ? '친구 방 찾는 중…' : $('code').value ? '친구 방 들어가기' : '로비 입장');
+function roomLink(s) {
+  $('go').disabled = !s.ready; goLabel(); text('err', s.err || ''); if (s.err) document.exitPointerLock?.();
+  text('mycode', s.code || '여는 중…'); $('codecopy').disabled = !s.code; $('top').dataset.k = '';
+}
+if ($('code')) {
+  $('code').oninput = () => { $('code').value = $('code').value.replace(/\D/g, '').slice(0, 6); text('err', ''); goLabel(); };
+  $('codecopy').onclick = async () => {
+    try { await navigator.clipboard.writeText(link.code); } catch { const r = document.createRange(); r.selectNodeContents($('mycode')); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand('copy'); }
+    text('codecopy', '복사했어요'); setTimeout(() => text('codecopy', '복사'), 1500);
+  };
+}
+const DELAY = () => net.remote ? net.delay ?? .2 : .1;  // 인터넷으로 오는 위치는 조금 늦게 그려야 끊기지 않는다
+function teleport(m) { me.pos.set(...m.p); me.vel.set(0, 0, 0); me.epoch = m.e; if (m.yaw !== undefined) { me.yaw = m.yaw; me.pitch = 0; } }
+function refill(fresh) { ammo = WEAPONS.map((w, i) => w.kind === 'nade' && !fresh && ammo[i] !== undefined ? ammo[i] : w.mag); if (fresh) nadeUntil = 0; me.slide = 0; me.low = 0; reloadEnd = 0; nextFire = 0; me.hp = 100; me.alive = true; me.w = prof.load[0]; }
+const nameOf = id => roster.get(id)?.name ?? '?';
+
+const on = {
+  welcome(m) { me.id = m.id; WEAPONS = RULES.weapons; limits = RULES; joined = true; clock = null; party = []; inviteUntil = 0; $('invite').hidden = true; $('title').hidden = true; $('hud').hidden = false; refill(true); if (!locked) { freeLook = true; if (net.remote) notice('화면을 클릭하면 마우스로 둘러볼 수 있어요'); } },
+  profile(m) { prof = m; mine = m; save('profile', JSON.stringify(m)); if (room === 'lobby') me.w = m.load[0]; text('iron', '철 ' + m.iron.toLocaleString()); slotKey = ''; if (shopOpen && panel === 'shop') drawShop(); },
+  nade(m) { ammo[m.w] = m.n; nadeUntil = m.left > 0 ? now() + m.left : 0; slotKey = ''; },
+  notice(m) { notice(m.m); },
+  party(m) { party = m.m; drawParty(); for (const [id, a] of avatars) dress(id, a); },
+  invite(m) { inviteUntil = now() + m.wait; text('invname', m.name + ' 님이 파티에 초대했습니다'); $('invite').hidden = false; tone(660, .12, .25); setTimeout(() => tone(880, .2, .25), 110); },
+  case(m) { spin(m); },
+  iron(m) { const d = document.createElement('div'); d.textContent = `+${m.n} 철  ${m.why}`; $('gain').append(d); setTimeout(() => d.remove(), 2600); },
+  bought() { tone(700, .1, .25); setTimeout(() => tone(1050, .2, .25), 90); },
+  scene(m) {
+    room = m.room; kind = m.kind; me.team = m.team; ended = false; snap = null; roundMsg = null; closeShop(); for (const n of nadeMesh.values()) scene.remove(n); nadeMesh.clear(); roster.clear();
+    for (const a of avatars.values()) dropAvatar(a); avatars.clear();
+    useWorld(worlds[m.map]); teleport(m); refill(true); drawParty();
+    $('board').hidden = true; $('feed').textContent = ''; $('top').textContent = ''; $('top').dataset.k = ''; $('leave').hidden = room === 'lobby';
+    if (inMatch() && kind !== 'duel') banner(kind === 'team' ? (me.team === 0 ? '레드 팀' : '블루 팀') : MODES[room].name, kind === 'team' ? `${limits.teamKills}킬을 먼저 달성하는 팀이 승리` : `${limits.ffaKills}킬을 먼저 달성하면 승리`, 2.5);
+    if (inMatch()) { tone(440, .15, .2); setTimeout(() => tone(660, .3, .2), 150); }
+  },
+  roster(m) { roster = new Map(m.ps.map(p => [p.id, p])); for (const [id, a] of avatars) dress(id, a); if (!$('board').hidden) drawBoard(); if (shopOpen && panel === 'party') drawParty(); },
+  tp: teleport,
+  spawn(m) { teleport(m); refill(); },
+  snap(m) {
+    if (m.pads) m.pads = m.pads.map(([n, need, left, live, inside]) => ({ n, need, left, live, inside }));
+    snap = m; const off = m.now - now(); clock = clock === null || Math.abs(off - clock) > .5 ? off : clock + (off - clock) * (off > clock ? .2 : .01);
+    const seen = new Set();
+    for (const p of m.ps) {
+      const [id, x, y, z, yaw, pitch, w, hp, alive, prot, low] = p;
+      if (id === me.id) { if (inMatch()) { me.hp = hp; me.alive = !!alive; } continue; }
+      seen.add(id); let a = avatars.get(id);
+      if (!a) { a = buildAvatar(); avatars.set(id, a); scene.add(a.root); dress(id, a); }
+      if (alive && a.alive === false) a.buf.length = 0;  // 부활할 때 미끄러지지 않게
+      a.alive = !!alive; a.w = w; a.prot = !!prot; a.lowOn = !!low; a.buf.push([m.now, x, y, z, yaw, pitch]); if (a.buf.length > 30) a.buf.shift();
+    }
+    for (const [id, a] of avatars) if (!seen.has(id)) { dropAvatar(a); avatars.delete(id); }
+  },
+  shot(m) {
+    if (m.id === me.id) return;
+    const o = new THREE.Vector3(...m.o), a = avatars.get(m.id), g = WEAPONS[m.w]; gunSound(m.w, o);
+    if (a) a.swing = 1;
+    if (g.kind !== 'gun') return;
+    whizz(g.model, o, m.e);
+    if (a) { const h = holdGun(a, m.w, g.model, skinKey(m.w, m.id)); a.arms.updateWorldMatrix(true, true); o.set(0, .02, h.userData.tip).applyMatrix4(h.matrixWorld); }
+    for (const e of m.e) trace(o, new THREE.Vector3(e[0], e[1], e[2]), !e[3], g.model);
+    flash(o);
+  },
+  hit(m) {
+    const h = $('hitmark'); h.style.setProperty('--h', m.kill ? '#ff5a45' : m.head ? '#ffb52e' : '#fff'); h.animate([{ opacity: 1, transform: `scale(${m.kill ? 1.7 : 1.2})` }, { opacity: 0, transform: 'scale(1)' }], m.kill ? 450 : 220);
+    tone(m.head ? 1500 : 950, .07, .25, 'square'); if (m.kill) setTimeout(() => tone(620, .25, .3, 'triangle', 1240), 60);
+  },
+  hurt(m) {
+    $('vignette').animate([{ opacity: clamp(.35 + m.dmg / 60, 0, 1) }, { opacity: 0 }], 600); burst(.4, .12, 700);
+    const a = Math.atan2(-(m.p[0] - me.pos.x), -(m.p[2] - me.pos.z)) - me.yaw;
+    $('hurtdir').animate([{ opacity: .9, transform: `rotate(${-a}rad)` }, { opacity: 0, transform: `rotate(${-a}rad)` }], 1100);
+  },
+  kill(m) {
+    const d = document.createElement('div'), n = (id, c) => { const s = document.createElement('b'); s.textContent = nameOf(id); const t = roster.get(id)?.team; if (t >= 0) s.className = 't' + t; return s; };
+    const w = document.createElement('em'); w.textContent = WEAPONS[m.w].name + (m.h ? ' · 헤드샷' : ''); d.append(n(m.k), w, n(m.v));
+    if (m.k === me.id || m.v === me.id) d.className = 'me'; $('feed').append(d); while ($('feed').childElementCount > 5) $('feed').firstChild.remove(); setTimeout(() => d.remove(), 6000);
+    if (m.v === me.id) { me.alive = false; me.self = m.k === me.id; respawnAt = now() + m.wait; me.killer = nameOf(m.k); }
+  },
+  boom(m) {
+    const p = new THREE.Vector3(...m.p), d = p.distanceTo(me.pos), v = 1 / (1 + d * .06); burst(v, .7, 2200); tone(90, .5, .7 * v, 'triangle', 28); flashLight.position.copy(p); flashLight.intensity = 160;
+    const s = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: '#ffb04a', transparent: true })); s.position.copy(p); scene.add(s); fx.push({ m: s, life: .3, max: .3, grow: m.r * .55 });
+    for (let i = 0; i < 22; i++) { const q = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: i % 2 ? '#ffcf7a' : '#5a5348', transparent: true })); q.scale.setScalar(2 + Math.random() * 2); q.position.copy(p); scene.add(q); fx.push({ m: q, life: .8, max: .8, v: new THREE.Vector3((Math.random() - .5) * 12, Math.random() * 9, (Math.random() - .5) * 12) }); }
+    if (d < 12) shake = Math.max(shake, 1 - d / 12);
+  },
+  round(m) { roundMsg = m.win < 0 ? '무승부' : m.win === me.id ? '라운드 승리!' : '라운드 패배'; tone(m.win === me.id ? 660 : 300, .35, .25, 'triangle', m.win === me.id ? 990 : 200); },
+  pack() { tone(520, .12, .25); setTimeout(() => tone(780, .18, .25), 90); },
+  chat(m) { const d = document.createElement('div'), b = document.createElement('b'); b.textContent = m.name + '  '; d.append(b, m.m); $('log').append(d); while ($('log').childElementCount > 6) $('log').firstChild.remove(); setTimeout(() => d.remove(), 12000); },
+  end(m) {
+    ended = true; const win = kind === 'team' ? m.win === me.team : m.win === me.id;
+    const t = m.win < 0 ? '무승부' : win ? '승리!' : '패배';
+    const sub = m.win < 0 ? '' : m.left ? '상대가 나갔습니다' : kind === 'duel' ? '' : kind === 'team' ? (m.win === 0 ? '레드 팀 승리' : '블루 팀 승리') : `1위 ${nameOf(m.win)}`;
+    $('board').hidden = false; drawBoard(`${t}${sub ? ' ' + sub : ''}`); tone(win ? 523 : 330, .5, .25, 'triangle', win ? 1046 : 220);
+  }
+};
+
+// ---------- 다른 플레이어 ----------
+function dress(id, a) {
+  const r = roster.get(id); if (!r) return;
+  const c = r.team >= 0 ? TEAMS[r.team] : COLORS[r.color]; a.suit.color.set(c); const pal = party.some(p => p.id === id);
+  a.tag.userData.draw(r.name + c + pal, (g, w, h) => {
+    g.font = `800 56px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 12; g.lineJoin = 'round'; g.strokeStyle = 'rgba(0,0,0,.75)'; g.strokeText(r.name, w / 2, h / 2, w - 20); g.fillStyle = pal ? '#8dffb0' : '#fff'; g.fillText(r.name, w / 2, h / 2, w - 20);
+  });
+}
+function dropAvatar(a) { scene.remove(a.root); a.tag.userData.free(); a.root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (!o.material.userData.shared) o.material.dispose(); } }); }
+function moveAvatars(dt) {
+  const t = now() + clock - DELAY();
+  for (const [id, a] of avatars) {
+    const b = a.buf; if (!b.length) continue;
+    let i = b.length - 1; while (i > 0 && b[i][0] > t) i--;
+    const p = b[i], q = b[i + 1] ?? p, f = q === p ? 0 : clamp((t - p[0]) / (q[0] - p[0]), 0, 1), L = k => p[k] + (q[k] - p[k]) * f;
+    a.root.position.set(L(1), L(2), L(3));
+    const yaw = p[4] + wrap(q[4] - p[4]) * f, pitch = L(5);
+    a.fall = clamp(a.fall + (a.alive ? -dt * 9 : dt * 4), 0, 1);
+    a.root.rotation.set(a.fall * Math.PI / 2, yaw, 0, 'YXZ'); a.root.position.y += a.fall * .2;
+    a.head.rotation.x = pitch * .8; a.arms.rotation.x = pitch;
+    const v = Math.hypot(a.root.position.x - a.last.x, a.root.position.z - a.last.z) / Math.max(dt, .001); a.last.copy(a.root.position);
+    a.speed = (a.speed ?? 0) + (Math.min(v, 9) - (a.speed ?? 0)) * Math.min(1, dt * 12); a.phase += a.speed * dt * 2.1;
+    const s = Math.sin(a.phase) * clamp(a.speed / 5, 0, 1) * .8; a.low = (a.low ?? 0) + ((a.lowOn && a.alive ? 1 : 0) - (a.low ?? 0)) * Math.min(1, dt * 13);
+    // 앉거나 미끄러질 때: 몸을 낮추고 다리를 앞으로 뻗는다
+    a.root.position.y -= a.low * .5; a.legs[0].rotation.x = s * (1 - a.low) + 1.42 * a.low; a.legs[1].rotation.x = -s * (1 - a.low) + 1.15 * a.low;
+    if (WEAPONS[a.w]) holdGun(a, a.w, WEAPONS[a.w].model, skinKey(a.w, id)); a.swing = Math.max(0, (a.swing ?? 0) - dt * 5); if (WEAPONS[a.w]?.kind !== 'gun') a.arms.rotation.x += Math.sin(a.swing * Math.PI) * .9; a.tag.visible = a.alive;
+    a.suit.emissive.set(a.prot && inMatch() ? '#555555' : '#000000');
+  }
+}
+
+// ---------- 총알 효과 ----------
+const fx = [], tracerGeo = new THREE.BoxGeometry(.025, .025, 1), sparkGeo = new THREE.BoxGeometry(.05, .05, .05);
+const flashLight = new THREE.PointLight('#ffc36b', 0, 9); scene.add(flashLight);
+let shake = 0;
+function trace(a, b, spark, model) {
+  const d = a.distanceTo(b); if (d < .5) return;
+  const m = new THREE.Mesh(tracerGeo, new THREE.MeshBasicMaterial({ color: model === 'laser' ? '#4ff0e0' : '#ffe2a0', transparent: true, opacity: .8 })); if (model === 'laser') m.scale.set(2, 2, 1);
+  m.position.lerpVectors(a, b, .5); m.lookAt(b); m.scale.z = d; scene.add(m); fx.push({ m, life: .07, max: .07 });
+  if (spark) for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: '#e8d6a8', transparent: true })); s.position.copy(b); scene.add(s); fx.push({ m: s, life: .35, max: .35, v: new THREE.Vector3((Math.random() - .5) * 4, Math.random() * 4, (Math.random() - .5) * 4) }); }
+}
+function flash(p) { flashLight.position.copy(p); flashLight.intensity = 22; }
+function moveFx(dt) {
+  flashLight.intensity *= Math.exp(-dt * 30);
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const f = fx[i]; f.life -= dt; if (f.life <= 0) { scene.remove(f.m); f.m.material.dispose(); fx.splice(i, 1); continue; }
+    f.m.material.opacity = f.life / f.max; if (f.grow) f.m.scale.setScalar(f.grow * (1 - f.life / f.max * .8)); if (f.v) { f.v.y -= 12 * dt; f.m.position.addScaledVector(f.v, dt); }
+  }
+}
+
+// ---------- 내 이동과 충돌 ----------
+const R = .35, H = 1.8, STEP = .5;
+const hits = (x, y, z) => world.solid.find(b => x + R > b.x0 && x - R < b.x1 && z + R > b.z0 && z - R < b.z1 && y + H > b.y0 && y < b.y1 - .001);
+function slide(axis, d) {
+  const p = me.pos, old = p[axis]; p[axis] += d; const b = hits(p.x, p.y, p.z); if (!b) return;
+  const up = b.y1 - p.y;
+  if (up <= STEP && me.vel.y <= .01 && !hits(p.x, b.y1, p.z)) { me.stepOff += up; p.y = b.y1; return; }
+  p[axis] = old;
+}
+function physics(dt) {
+  const p = me.pos, can = me.alive && !ended && !typing() && !shopOpen && !frozen(), f = can ? (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) : 0, s = can ? (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) : 0;
+  const duck = can && keys.KeyC; me.wantSlide -= dt;
+  if (can && me.wantSlide > 0 && me.ground && me.slide <= 0 && now() >= me.slideNext) { const v = Math.hypot(me.vel.x, me.vel.z); if (v > 6) { me.slide = .8; me.wantSlide = 0; me.sx = me.vel.x / v; me.sz = me.vel.z / v; burst(.3, .5, 1300); } }
+  const run = !duck && (keys.ShiftLeft || keys.ShiftRight) && f > 0 && !mouseR && !mouseL, sp = (duck ? 2.8 : run ? 8 : mouseR && inMatch() && W().kind === 'gun' ? 3.4 : 5.5) * (inMatch() ? W().slow : 1), l = Math.hypot(f, s) || 1;
+  const sy = Math.sin(me.yaw), cy = Math.cos(me.yaw), sliding = me.slide > 0, sv = (5 + 6.5 * me.slide / .8) * (inMatch() ? W().slow : 1), tx = sliding ? me.sx * sv : (-sy * f + cy * s) / l * sp, tz = sliding ? me.sz * sv : (-cy * f - sy * s) / l * sp, k = 1 - Math.exp(-dt * (sliding ? 20 : me.ground ? 14 : 4));
+  if (sliding) { me.slide -= dt; if (!can || me.slide <= 0 || keys.Space) { me.slide = 0; me.slideNext = now() + .5; } }
+  me.lowOn = me.slide > 0 || !!duck; me.low += ((me.lowOn ? 1 : 0) - me.low) * Math.min(1, dt * 14);
+  me.run = run; me.vel.x += (tx - me.vel.x) * k; me.vel.z += (tz - me.vel.z) * k;
+  if (can && keys.Space && me.ground) { me.vel.y = 7; me.ground = false; }
+  me.vel.y -= 20 * dt; slide('x', me.vel.x * dt); slide('z', me.vel.z * dt);
+  p.y += me.vel.y * dt; const b = hits(p.x, p.y, p.z), was = me.ground; me.ground = false;
+  if (b) { if (me.vel.y <= 0) { p.y = b.y1; me.ground = true; } else p.y = b.y0 - H - .001; me.vel.y = 0; }
+  if (p.y <= 0) { p.y = 0; me.vel.y = 0; me.ground = true; }
+  if (!was && me.ground) burst(.12, .08, 500);
+  p.x = clamp(p.x, -world.half[0] + R, world.half[0] - R); p.z = clamp(p.z, -world.half[1] + R, world.half[1] - R);
+}
+
+// ---------- 내 무기 ----------
+const guns = {};
+const gunOf = w => { const k = w + '|' + (skinKey(w) ?? ''); if (!guns[k]) { guns[k] = buildGun(WEAPONS[w].model, skinKey(w)); guns[k].scale.setScalar(WEAPONS[w].kind === 'nade' ? .8 : .82); gunScene.add(guns[k]); } return guns[k]; };
+const nadeMesh = new Map();
+function moveNades(dt) {
+  const seen = new Set(); for (const [id, x, y, z] of snap?.nades ?? []) { seen.add(id); let n = nadeMesh.get(id); if (!n) { n = buildGun('nade'); n.scale.setScalar(1.6); n.position.set(x, y, z); scene.add(n); nadeMesh.set(id, n); } n.position.lerp(new THREE.Vector3(x, y, z), 1 - Math.exp(-dt * 25)); n.rotation.x += dt * 8; }
+  for (const [id, n] of nadeMesh) if (!seen.has(id)) { scene.remove(n); nadeMesh.delete(id); }
+}
+const muzzle = new THREE.Mesh(new THREE.OctahedronGeometry(.05), new THREE.MeshBasicMaterial({ color: '#ffd98a' })); gunScene.add(muzzle); let muzzleT = 0, swap = 0;
+function setWeapon(w) { if (w === undefined || w === me.w || !WEAPONS[w] || !inMatch()) return; me.w = w; reloadEnd = 0; swap = 1; nextFire = Math.max(nextFire, now() + .3); tone(300, .05, .12, 'square'); sendState(); }
+function reload() { if (!inMatch() || !me.alive || W().kind !== 'gun' || reloadEnd || ammo[me.w] >= WEAPONS[me.w].mag) return; reloadEnd = now() + WEAPONS[me.w].reload; send({ t: 'r' }); tone(240, .06, .15, 'square'); }
+function rayWall(o, d) {
+  let best = d.y < 0 ? -o.y / d.y : 120;
+  for (const b of world.solid) {
+    let t0 = 0, t1 = best;
+    for (const [k, a, c] of [['x', b.x0, b.x1], ['y', b.y0, b.y1], ['z', b.z0, b.z1]]) { const i = 1 / (d[k] || 1e-9); let u = (a - o[k]) * i, v = (c - o[k]) * i; if (u > v) [u, v] = [v, u]; t0 = Math.max(t0, u); t1 = Math.min(t1, v); }
+    if (t0 < t1 && t0 < best) best = t0;
+  }
+  return Math.min(best, 120);
+}
+let fired = false;
+function shoot() {
+  const t = now(), w = WEAPONS[me.w];
+  if (reloadEnd && t >= reloadEnd) { reloadEnd = 0; ammo[me.w] = w.mag; tone(420, .06, .15, 'square'); }
+  if (!inMatch() || !me.alive || ended || (kind === 'duel' && snap?.phase !== 'fight') || !mouseL || reloadEnd || t < nextFire) return;
+  if (ammo[me.w] <= 0) { reload(); return; }
+  if (!w.auto && fired) return;
+  fired = true; if (w.kind !== 'melee') ammo[me.w]--; nextFire = Math.max(nextFire, t - .02) + w.rate; sendState();
+  const eye = new THREE.Vector3(me.pos.x, me.pos.y + 1.62 - me.low * .5, me.pos.z), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(me.pitch, me.yaw, 0, 'YXZ'));
+  const air = me.ground ? 1 : 2.2, sp = w.pellets > 1 ? w.spread * (1 - ads * .25) : (w.spread * (1 - ads * (w.scope ? 1 : .75)) + (w.auto ? bloom * w.spread * 1.3 : 0)) * air;
+  const dirs = [], from = new THREE.Vector3(.1 * (1 - ads), -.12, -.6).applyQuaternion(q).add(eye);
+  for (let i = 0; i < w.pellets; i++) {
+    const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * sp, d = new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, -1).normalize().applyQuaternion(q);
+    dirs.push([+d.x.toFixed(5), +d.y.toFixed(5), +d.z.toFixed(5)]); if (w.kind === 'gun') trace(from, eye.clone().addScaledVector(d, rayWall(eye, d)), true, w.model);
+  }
+  send({ t: 'f', w: me.w, o: eye.toArray().map(v => +v.toFixed(3)), d: dirs, at: +(t + clock - DELAY()).toFixed(4) });
+  gunSound(me.w); kick = 1; if (w.kind !== 'gun') return; flash(from); muzzleT = .04; bloom = Math.min(1, bloom + .16);
+  me.pitch = clamp(me.pitch + w.kick, -1.55, 1.55); me.yaw += (Math.random() - .5) * w.kick * .8;
+  if (ammo[me.w] === 0) setTimeout(() => { if (ammo[me.w] === 0) reload(); }, 150);
+}
+function drawGun(dt, t) {
+  for (const k in guns) guns[k].visible = false; muzzle.visible = false; const w = W(), i = me.w; if (!w) return;
+  const aim = mouseR && inMatch() && me.alive && !reloadEnd && w.kind === 'gun' ? 1 : 0; ads += (aim - ads) * Math.min(1, dt * 14);
+  kick *= Math.exp(-dt * 13); bloom = Math.max(0, bloom - dt * 1.6); swap = Math.max(0, swap - dt * 3.5); muzzleT -= dt;
+  const scoped = w.scope && ads > .85; $('scope').hidden = !scoped;
+  const fov = 75 - ads * (w.scope ? 55 : w.pellets > 1 ? 10 : 22) + (me.slide > 0 ? 9 : me.run ? 4 : 0); if (Math.abs(fov - cam.fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 18); cam.updateProjectionMatrix(); }
+  const v = Math.hypot(me.vel.x, me.vel.z), bob = me.ground ? v * .0022 * (1 - ads) : 0, rl = reloadEnd ? Math.sin(clamp(1 - (reloadEnd - t) / w.reload, 0, 1) * Math.PI) : 0;
+  if (!inMatch() || !me.alive || scoped) return;
+  const g = gunOf(i), sw = Math.sin(Math.min(1, kick) * Math.PI); g.visible = w.kind !== 'nade' || ammo[i] > 0;
+  g.position.set(.2 * (1 - ads) + Math.sin(t * 9) * bob, -.21 + ads * (.21 - g.userData.sight * .82) + Math.abs(Math.cos(t * 9)) * bob - swap * .3 - rl * .13, -.6 + kick * .07 - ads * .1);
+  g.rotation.set(kick * .07 - rl * .7 - swap * .8, me.run ? .45 : 0, rl * .5 + (me.slide > 0 ? .28 : 0));
+  if (w.kind === 'melee') { g.position.x -= sw * .28; g.position.z -= sw * .14; g.position.y += .06; g.rotation.set(.5 - sw * .5, .25 + sw * 1.0, -.35 - sw * .8); }
+  else if (w.kind === 'nade') { g.position.z -= sw * .2; g.position.y += sw * .2; }
+  if (muzzleT > 0 && w.kind === 'gun') { muzzle.visible = true; muzzle.position.set(0, .015, g.userData.tip * .82).applyEuler(g.rotation).add(g.position); muzzle.scale.setScalar(.8 + Math.random()); }
+}
+
+// ---------- HUD ----------
+let bannerUntil = 0;
+function banner(a, b, t = 0) { const e = $('banner'); if (e.children[0].textContent !== a) e.children[0].textContent = a; if (e.children[1].textContent !== b) e.children[1].textContent = b; e.classList.add('on'); bannerUntil = now() + t; }
+const text = (id, s) => { const e = $(id); if (e.textContent !== s) e.textContent = s; };
+let lastCount = -1, slotKey = '';
+function hud(t) {
+  const m = inMatch(); $('life').hidden = $('gun').hidden = !m; $('cross').hidden = m && (ads > .6 || !me.alive || ended);
+  $('cross').style.setProperty('--g', (m ? 6 + bloom * 12 + (W().pellets > 1 ? 14 : 0) + Math.hypot(me.vel.x, me.vel.z) * .8 : 6) + 'px');
+  text('hint', m ? '' : nearShop() ? 'E를 눌러 상점 열기' : 'B 상점 · P 파티 · Enter 채팅 · Esc 메뉴'); $('hint').className = !m && nearShop() ? 'big' : '';
+  if (!snap) return;
+  if (m) {
+    const hp = Math.max(0, me.hp); text('hp', String(hp)); $('life').querySelector('i').style.width = hp + '%'; $('life').className = hp <= 30 ? 'low' : '';
+    const key = me.w + '|' + ammo.join() + '|' + !!reloadEnd + Math.ceil(Math.max(0, nadeUntil - t));
+    if (key !== slotKey) {
+      slotKey = key; const a = $('ammo'), w = W(); a.textContent = w.kind === 'melee' ? '' : reloadEnd ? '재장전' : ammo[me.w]; if (!reloadEnd && w.kind === 'gun') { const s = document.createElement('small'); s.textContent = ' / ' + w.mag; a.append(s); }
+      $('slots').replaceChildren(...slots().map((x, i) => { const s = document.createElement('span'); s.textContent = `${i + 1} ${WEAPONS[x].name}${WEAPONS[x].kind === 'nade' ? ' ' + ammo[x] + (nadeUntil > t ? `  충전 ${Math.ceil(nadeUntil - t)}초` : '') : ''}`; if (x === me.w) s.className = 'on'; return s; }));
+    }
+    const s = Math.ceil(snap.left ?? 0), clk = `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`, mine = roster.get(me.id);
+    const span = (x, c, tag = 'span') => { const e = document.createElement(tag); e.textContent = x; if (c) e.className = c; return e; };
+    const foe = [...roster.values()].find(p => p.id !== me.id), topKey = room + clk + snap.score + (mine?.k ?? 0) + snap.round + (mine?.rw ?? 0) + (foe?.rw ?? 0) + (foe?.name ?? '');
+    if ($('top').dataset.k !== topKey) {
+      $('top').dataset.k = topKey;
+      if (kind === 'duel') $('top').replaceChildren(span(`나 ${mine?.rw ?? 0}`, 't1'), span(`라운드 ${snap.round}/${limits.rounds}`, '', 'small'), span(clk), span(`${foe?.rw ?? 0} ${foe?.name ?? ''}`, 't0'));
+      else if (room === 'team') $('top').replaceChildren(span(`레드 ${snap.score[0]}`, 't0'), span(clk), span(`${snap.score[1]} 블루`, 't1'));
+      else { const best = Math.max(0, ...[...roster.values()].map(p => p.k)); $('top').replaceChildren(span(`내 킬 ${mine?.k ?? 0}`, '', 'small'), span(clk), span(`1위 ${best}`, '', 'small')); }
+    }
+    if (kind === 'duel' && !ended) {
+      if (snap.phase === 'ready') { const n = Math.max(1, Math.ceil(snap.left)); banner(String(n), `라운드 ${snap.round} · 상대 ${foe?.name ?? ''}`, .1); if (n !== lastCount) tone(520, .1, .2, 'triangle'); lastCount = n; roundMsg = null; }
+      else if (snap.phase === 'over') banner(roundMsg ?? '', `${mine?.rw ?? 0} 대 ${foe?.rw ?? 0}`, .1);
+      else if (lastCount > 0) { lastCount = -1; banner('시작!', '', .7); tone(1040, .25, .25, 'triangle'); }
+    } else if (!me.alive && !ended) banner(`${Math.max(1, Math.ceil(respawnAt - t))}`, me.self ? '자기 수류탄에 당했습니다' : `${me.killer ?? ''}에게 처치당했습니다`, .1);
+  } else {
+    if ($('top').dataset.k !== 'lobby' + roster.size) { $('top').dataset.k = 'lobby' + roster.size; $('top').textContent = `로비 ${roster.size}명` + (link.code ? ` · 방 코드 ${link.code}` : ''); }
+    const pi = world.pads.findIndex(q => Math.hypot(me.pos.x - q.x, me.pos.z - q.z) < q.r), p = snap.pads?.[pi];
+    if (p) {
+      const n = Math.ceil(p.left), nm = MODES[world.pads[pi].mode].name;
+      if (p.left >= 0) { banner(String(Math.max(1, n)), `${nm} ${p.live === 'play' ? '참가' : '시작'}까지 · 발판 위 ${p.n}명 · 내려오면 취소`, .1); if (n !== lastCount) tone(n <= 1 ? 880 : 520, .1, .2, 'triangle'); lastCount = n; }
+      else banner(nm, p.live === 'end' ? '경기 정리 중입니다. 잠시만 기다리세요' : p.n < p.need && p.live === 'idle' ? `다른 플레이어를 기다리는 중 · ${p.n}/${p.need}명` : '자리가 가득 찼습니다', .1);
+    } else lastCount = -1;
+  }
+  if (t > bannerUntil) $('banner').classList.remove('on');
+}
+function drawPads(t) {
+  if (room !== 'lobby' && room !== 'title') return;
+  worlds.lobby.pads.forEach((p, i) => {
+    const s = snap?.pads?.[i], M = MODES[p.mode], cnt = s && s.left >= 0 ? Math.max(1, Math.ceil(s.left)) : 0;
+    const wait = s && s.live === 'idle' && s.n && s.n < s.need, sub = !s ? M.sub : wait ? `상대 기다리는 중 ${s.n}/${s.need}` : cnt ? `발판 위 ${s.n}명` : s.live === 'play' ? `진행 중 ${s.inside}명 · 올라가면 참가` : s.live === 'end' ? '경기 정리 중' : M.sub;
+    p.sign.userData.draw(cnt + sub, (g, w, h) => {
+      g.textAlign = 'center'; g.fillStyle = 'rgba(20,27,25,.9)'; g.fillRect(0, 0, w, h); g.fillStyle = M.color; g.fillRect(0, 0, w, 12);
+      g.font = `900 ${cnt ? 128 : 74}px ${FONT}`; g.fillText(cnt || M.name, w / 2, cnt ? 150 : 135, w - 40); g.fillStyle = '#f3efe6'; g.font = `700 36px ${FONT}`; g.fillText(sub, w / 2, 212, w - 30);
+    });
+    const hot = s?.n ? 1 : 0; p.beam.material.uniforms.a.value = hot ? .55 + Math.sin(t * 8) * .15 : .28; p.disc.material.emissiveIntensity = hot ? .9 : .35;
+  });
+}
+function drawBoard(title) {
+  const b = $('board'); title ??= b.dataset.title || '점수판'; if (ended) b.dataset.title = title; else delete b.dataset.title;
+  const h = document.createElement('h2'), tb = document.createElement('table'); h.textContent = title;
+  const row = (cells, tag, cls) => { const r = document.createElement('tr'); if (cls) r.className = cls; cells.forEach(c => { const d = document.createElement(tag); d.textContent = c; r.append(d); }); tb.append(r); return r; };
+  const du = kind === 'duel'; row(du ? ['이름', '라운드', '킬'] : ['이름', '킬', '데스'], 'th');
+  for (const p of [...roster.values()].sort((a, c) => (a.team - c.team) || c.rw - a.rw || c.k - a.k || a.d - c.d)) { const r = row(du ? [p.name, p.rw, p.k] : [p.name, p.k, p.d], 'td', p.id === me.id ? 'me' : ''); if (p.team >= 0) r.firstChild.className = 't' + p.team; }
+  b.replaceChildren(h, tb);
+}
+
+// ---------- 상점 ----------
+const nearShop = () => { const s = mapData.lobby.shop; return Math.hypot(me.pos.x - s.x, me.pos.z - s.z) < s.r + .6; };
+function openShop() { if (room !== 'lobby' || shopOpen) return; shopOpen = true; panel = 'shop'; release(); drawShop(); $('shop').hidden = false; $('pause').hidden = true; document.exitPointerLock?.(); }
+function closeShop(relock) { if (!shopOpen) return; shopOpen = false; $('shop').hidden = $('party').hidden = $('reel').hidden = true; if (relock) lock(); }
+let tab = 'gun';
+function drawShop() {
+  text('shopiron', '철 ' + prof.iron.toLocaleString());
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === tab));
+  if (tab === 'case' || tab === 'skin') { $('goods').className = tab; (tab === 'case' ? drawCases : drawSkins)(el); return; }
+  $('goods').className = ''; text('shoptip', tab === 'gun' ? '총은 한 자루만 장착할 수 있습니다. 철은 처치, 라운드 승리, 경기 승리로 얻습니다.' : '철은 처치, 라운드 승리, 경기 승리로 얻습니다. 어려운 상대일수록 많이 줍니다.');
+  const list = WEAPONS.map((w, i) => ({ ...w, i })).filter(w => w.kind === tab).sort((a, b) => a.price - b.price);
+  const y = $('goods').scrollTop;
+  $('goods').replaceChildren(...list.map(w => {
+    const own = prof.owned.includes(w.i), at = prof.load.indexOf(w.i), c = el('article', at >= 0 ? 'eq' : ''), img = el('img'); img.src = icon(w.model, skinKey(w.i)); img.alt = '';
+    const stats = el('dl'), st = (n, v, f) => { const d = el('dd'), b = el('i'); b.style.width = clamp(f, .04, 1) * 100 + '%'; d.append(b); d.title = String(v); stats.append(el('dt', '', n), d, el('dd', 'v', v)); };
+    st('피해', w.pellets > 1 ? `${w.dmg}×${w.pellets}` : w.dmg, w.dmg * w.pellets / (w.kind === 'nade' ? 160 : 115));
+    if (w.kind === 'gun') { st('연사', `${Math.round(60 / w.rate)}/분`, .07 / w.rate); st('탄창', w.mag, w.mag / 50); } else if (w.kind === 'melee') st('길이', w.range + 'm', w.range / 3.2); else { st('범위', w.range + 'm', w.range / 8); st('개수', w.mag, w.mag / 3); st('충전', w.reload + '초', w.reload / 60); }
+    const act = el('div', 'act'), btn = (x, f, dis, cls) => { const b = el('button', cls, x); b.type = 'button'; b.disabled = !!dis; b.onclick = f; act.append(b); };
+    if (!own) btn(prof.iron >= w.price ? `철 ${w.price.toLocaleString()}로 사기` : `철 ${w.price.toLocaleString()} (${(w.price - prof.iron).toLocaleString()} 부족)`, () => send({ t: 'buy', w: w.i }), prof.iron < w.price, 'buy');
+    else btn(at >= 0 ? '장착 중' : '장착', () => send({ t: 'equip', w: w.i }), at >= 0);
+    const h = el('h3', '', w.name); if (w.cls) h.append(el('small', '', w.cls)); c.append(img, h, el('p', '', w.desc), stats, act); return c;
+  })); $('goods').scrollTop = y;
+}
+document.querySelectorAll('#tabs button').forEach(b => { b.onclick = () => { tab = b.dataset.k; $('goods').scrollTop = 0; drawShop(); }; });
+$('shopclose').onclick = $('partyclose').onclick = () => closeShop(true);
+
+// ---------- 스킨과 케이스 ----------
+let skinW = -1;
+function drawSkins(el) {
+  const have = prof.owned.filter(w => WEAPONS[w].kind !== 'nade'); if (!have.includes(skinW)) skinW = prof.load[0];
+  const chips = el('div', 'chips'), y = $('goods').scrollTop;
+  for (const w of have) { const b = el('button', '', WEAPONS[w].name); b.type = 'button'; b.setAttribute('aria-pressed', w === skinW); b.onclick = () => { skinW = w; drawShop(); }; chips.append(b); }
+  const card = (s, i) => {
+    const own = i < 0 || prof.skins.includes(i), on = (prof.skin[skinW] ?? -1) === i, c = el('article', (on ? 'eq' : '') + (own ? '' : ' lock')), img = el('img'), b = el('button', '', on ? '적용 중' : own ? '적용' : '케이스에서 획득');
+    img.src = icon(WEAPONS[skinW].model, s?.key); img.alt = ''; c.style.setProperty('--r', s ? RARE[s.rare] : '#8f989c'); b.type = 'button'; b.disabled = on || !own; b.onclick = () => send({ t: 'skin', w: skinW, s: i });
+    c.append(img, el('h3', '', s ? s.name : '기본'), el('p', 'rare', s ? limits.rares[s.rare] : '스킨 없음'), b); return c;
+  };
+  const order = limits.skins.map((s, i) => [s, i]).sort((a, b) => prof.skins.includes(b[1]) - prof.skins.includes(a[1]) || b[0].rare - a[0].rare);
+  $('goods').replaceChildren(chips, card(null, -1), ...order.map(([s, i]) => card(s, i))); $('goods').scrollTop = y;
+}
+let opening = false, lastCase = 0;
+function drawCases(el) {
+  $('goods').replaceChildren(...limits.cases.map((c, i) => {
+    const a = el('article'), box = el('div', 'box' + i), odds = el('ul'), b = el('button', 'buy', prof.iron >= c.price ? `철 ${c.price}로 열기` : `철 ${c.price} (${c.price - prof.iron} 부족)`);
+    c.odds.forEach((p, r) => { const l = el('li'); l.style.setProperty('--r', RARE[r]); l.append(el('span', '', limits.rares[r]), el('b', '', p + '%')); odds.append(l); });
+    b.type = 'button'; b.disabled = prof.iron < c.price; b.onclick = () => openCase(i); a.append(box, el('h3', '', c.name), odds, b); return a;
+  }), el('p', 'note', `이미 가진 스킨이 나오면 철로 돌려받습니다 (${limits.rares.map((r, i) => r + ' ' + limits.refund[i]).join(', ')}). 스킨은 모든 총과 칼에 입힐 수 있습니다.`));
+}
+function openCase(i) { if (opening || prof.iron < limits.cases[i].price) return; opening = true; lastCase = i; send({ t: 'case', c: i }); setTimeout(() => { if ($('reel').hidden) opening = false; }, 3000); }
+function spin(m) {
+  const odds = limits.cases[m.c].odds, any = () => { let r = Math.random() * 100, k = 0; while (k < 4 && r >= odds[k]) r -= odds[k++]; const p = limits.skins.map((s, i) => i).filter(i => limits.skins[i].rare === k); return p[Math.random() * p.length | 0]; };
+  const WIN = 38, TILE = 176, track = $('track'), model = WEAPONS[prof.load[0]].model, s = limits.skins[m.skin];
+  track.replaceChildren(...Array.from({ length: WIN + 6 }, (_, i) => { const k = limits.skins[i === WIN ? m.skin : any()], d = document.createElement('div'), g = new Image(), n = document.createElement('span'); g.src = icon(model, k.key); g.alt = ''; n.textContent = k.name; d.style.setProperty('--r', RARE[k.rare]); d.append(g, n); return d; }));
+  $('won').textContent = ''; $('wonsub').textContent = ''; $('again').disabled = $('reelclose').disabled = true; $('reel').hidden = false;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, end = -(WIN * TILE + TILE / 2 + (Math.random() - .5) * TILE * .7), an = track.animate(calm ? [{ transform: `translateX(${end}px)`, opacity: 0 }, { transform: `translateX(${end}px)`, opacity: 1 }] : [{ transform: 'translateX(-88px)' }, { transform: `translateX(${end}px)` }], { duration: calm ? 900 : 5200, easing: 'cubic-bezier(.08,.68,.12,1)', fill: 'forwards' });
+  let tick = 0; const iv = setInterval(() => { const x = new DOMMatrix(getComputedStyle(track).transform).m41, n = Math.floor(-x / TILE); if (n !== tick) { tick = n; tone(900, .03, .1, 'square'); } }, 30);
+  an.finished.catch(() => {}).then(() => {
+    clearInterval(iv); opening = false; $('won').textContent = s.name; $('won').style.color = RARE[s.rare]; $('wonsub').textContent = limits.rares[s.rare] + (m.dup ? ` · 이미 있어서 철 ${m.back} 돌려받음` : ' · 새 스킨! 스킨 탭에서 입힐 수 있어요');
+    const c = limits.cases[lastCase]; $('again').textContent = `한 번 더 (철 ${c.price})`; $('again').disabled = prof.iron < c.price; $('reelclose').disabled = false; [523, 659, 784, 1046, 1318].slice(0, s.rare + 1).forEach((f, i) => setTimeout(() => tone(f, .3, .22, 'triangle'), i * 110));
+  });
+}
+$('again').onclick = () => openCase(lastCase); $('reelclose').onclick = () => { $('reel').hidden = true; };
+
+// ---------- 파티 ----------
+let noticeT = 0;
+function notice(m) { text('notice', m); $('notice').classList.add('on'); clearTimeout(noticeT); noticeT = setTimeout(() => $('notice').classList.remove('on'), 3200); }
+function answer(yes) { if (inviteUntil <= 0) return; inviteUntil = 0; $('invite').hidden = true; send({ t: 'panswer', yes: yes ? 1 : 0 }); }
+$('invyes').onclick = () => answer(true); $('invno').onclick = () => answer(false);
+function openParty() { if (shopOpen) return; shopOpen = true; panel = 'party'; release(); drawParty(); $('party').hidden = false; $('pause').hidden = true; document.exitPointerLock?.(); }
+function drawParty() {
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }, where = r => r === 'lobby' ? '로비' : '경기 중', lead = party[0]?.id === me.id;
+  $('mates').replaceChildren(...party.map((p, i) => el('div', '', `${i ? '' : '★ '}${p.name}${p.id === me.id ? '' : '  ' + where(p.room)}`)));
+  if ($('party').hidden && !(shopOpen && panel === 'party')) return;
+  const row = (name, sub, label, f) => { const r = el('li'), n = el('span', '', name); n.append(el('small', '', sub)); r.append(n); if (label) { const b = el('button', '', label); b.type = 'button'; b.onclick = () => { f(); if (label === '초대') { b.disabled = true; b.textContent = '보냄'; } }; r.append(b); } return r; };
+  $('members').replaceChildren(...(party.length ? party.map((p, i) => row(p.name + (p.id === me.id ? ' (나)' : ''), (i ? '파티원' : '파티장') + ' · ' + where(p.room), lead && p.id !== me.id ? '내보내기' : '', () => send({ t: 'pkick', id: p.id }))) : [el('li', 'none', '아직 파티가 없습니다. 아래에서 초대하면 만들어집니다.')]));
+  const others = [...roster.values()].filter(p => !p.bot && p.id !== me.id && !party.some(q => q.id === p.id));
+  $('others').replaceChildren(...(others.length ? others.map(p => row(p.name, p.party ? '다른 파티에 있음' : '같은 방에 있음', p.party ? '' : '초대', () => send({ t: 'pinvite', id: p.id }))) : [el('li', 'none', '지금 초대할 수 있는 플레이어가 없습니다.')]));
+  $('pleave').hidden = !party.length;
+}
+$('pleave').onclick = () => send({ t: 'pleave' });
+
+// ---------- 입력 ----------
+const ARROW = { ArrowUp: 'KeyW', ArrowDown: 'KeyS', ArrowLeft: 'KeyA', ArrowRight: 'KeyD' };
+const typing = () => !$('say').hidden;
+const active = () => locked || freeLook;
+// 마우스를 붙잡지 못해도 키보드로는 바로 움직일 수 있다. 그때는 누른 채 끌어서 둘러본다
+let lockFails = 0;
+async function lock() {
+  audioOn(); if (locked) return; freeLook = true; $('pause').hidden = true; if (lockFails >= 4) return;
+  try { await $('view').requestPointerLock(); } catch { /* 아래에서 다시 확인 */ }
+  setTimeout(() => {
+    if (locked) { lockFails = 0; return; }
+    if (joined && freeLook) { lockFails++; notice(lockFails < 4 ? '화면을 클릭하면 마우스로 둘러볼 수 있어요' : '마우스를 누른 채 끌어서 둘러보세요'); }
+  }, 400);
+}
+function release() { for (const k in keys) keys[k] = false; mouseL = mouseR = fired = false; }
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === $('view'); if (locked) freeLook = false; else release();
+  if (joined && !typing() && !shopOpen) $('pause').hidden = locked;
+});
+$('resume').onclick = lock;
+$('leave').onclick = () => { send({ t: 'leave' }); lock(); };
+$('view').addEventListener('click', () => { if (joined && !locked && !shopOpen) lock(); });
+addEventListener('mousemove', e => {
+  if (!joined || !active() || (freeLook && !e.buttons)) return;
+  const k = .0022 * sens * (cam.fov / 75); me.yaw = wrap(me.yaw - e.movementX * k); me.pitch = clamp(me.pitch - e.movementY * k, -1.55, 1.55);
+});
+addEventListener('mousedown', e => { if (!active() || e.target.closest?.('.panel')) return; if (e.button === 0) { mouseL = true; fired = false; } if (e.button === 2) mouseR = true; });
+addEventListener('mouseup', e => { if (e.button === 0) { mouseL = false; fired = false; } if (e.button === 2) mouseR = false; });
+addEventListener('contextmenu', e => { if (joined) e.preventDefault(); });
+addEventListener('wheel', e => { if (!active() || !WEAPONS.length) return; const s = slots(); setWeapon(s[(s.indexOf(me.w) + (e.deltaY > 0 ? 1 : s.length - 1)) % s.length]); }, { passive: true });
+addEventListener('blur', release);
+addEventListener('keydown', e => {
+  if (!joined) return;
+  if (typing()) {
+    if (e.isComposing) return;  // 한글 조합 중 Enter 두 번 전송 방지
+    if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Escape') { const v = $('say').value.trim(); if (e.code !== 'Escape' && v) send({ t: 'chat', m: v }); $('say').value = ''; $('say').hidden = true; $('say').blur(); if (!locked && !freeLook) $('pause').hidden = false; e.preventDefault(); }
+    return;
+  }
+  if (inviteUntil > now() && (e.code === 'KeyY' || e.code === 'KeyN')) { answer(e.code === 'KeyY'); return; }
+  if (shopOpen) { if (opening) return; if (['Escape', panel === 'party' ? 'KeyP' : 'KeyB', 'KeyE'].includes(e.code)) { e.preventDefault(); closeShop(true); } return; }
+  if (e.code === 'Escape' && freeLook) { freeLook = false; release(); $('pause').hidden = false; return; }
+  if (!active()) return;
+  if (['Tab', 'Space', 'Enter'].includes(e.code) || ARROW[e.code] || e.code.startsWith('Key') && !e.ctrlKey) e.preventDefault();
+  keys[ARROW[e.code] ?? e.code] = true;
+  if (e.repeat) return;
+  if (e.code === 'KeyC') me.wantSlide = .4;
+  if (e.code === 'KeyR') reload(); else if (e.code === 'KeyP') openParty(); else if (e.code.startsWith('Digit')) setWeapon(slots()[+e.code[5] - 1]);
+  else if (room === 'lobby' && (e.code === 'KeyB' || (e.code === 'KeyE' && nearShop()))) openShop();
+  else if (e.code === 'Tab' && !ended) { $('board').hidden = false; drawBoard('점수판'); }
+  else if (e.code === 'Enter') { release(); $('say').hidden = false; $('say').focus(); }
+});
+addEventListener('keyup', e => { keys[ARROW[e.code] ?? e.code] = false; if (e.code === 'Tab' && !ended) $('board').hidden = true; });
+
+let color = clamp(+store('color', Math.floor(Math.random() * 6)) || 0, 0, 5); $('nick').value = store('nick', '');
+COLORS.forEach((c, i) => {
+  const b = document.createElement('button'); b.type = 'button'; b.style.setProperty('--c', c); b.setAttribute('role', 'radio'); b.setAttribute('aria-label', ['노랑', '청록', '주황', '초록', '분홍', '흰색'][i]);
+  const mark = () => [...$('colors').children].forEach((x, k) => x.setAttribute('aria-checked', k === color)); b.onclick = () => { color = i; mark(); }; $('colors').append(b); mark();
+});
+$('join').onsubmit = e => { e.preventDefault(); if (joined || !link.ready) return; save('nick', $('nick').value); save('color', color);
+  const code = $('code')?.value; if (code && code.length !== 6) { text('err', '방 코드는 숫자 6자리입니다.'); return; }
+  audioOn(); send({ t: 'join', name: $('nick').value, color, ...(code && { code }) }); document.activeElement.blur(); if (!code) lock(); };
+const slider = (id, get, set) => { $(id).value = get(); const show = () => { $(id + 'v').textContent = Math.round(get() * 100) + '%'; }; show(); $(id).oninput = () => { set(+$(id).value); save(id, $(id).value); show(); }; };
+slider('sens', () => sens, v => { sens = v; }); slider('vol', () => volume, v => { volume = v; if (master) master.gain.value = v; });
+
+// ---------- 매 프레임 ----------
+function sendState() { if (joined && me.alive) send({ t: 's', p: me.pos.toArray().map(v => +v.toFixed(3)), y: +me.yaw.toFixed(4), i: +me.pitch.toFixed(4), w: me.w, e: me.epoch, c: me.lowOn ? 1 : 0 }); }
+setInterval(sendState, 1000 / 30);
+let last = now();
+function frame() {
+  requestAnimationFrame(frame);
+  const t = now(), dt = Math.min(t - last, .1); last = t;
+  if (joined) {
+    const n = Math.max(1, Math.ceil(dt / .012)); for (let i = 0; i < n; i++) physics(dt / n);
+    shoot(); me.stepOff *= Math.exp(-dt * 14); drawGun(dt, t);
+    cam.position.set(me.pos.x, me.pos.y + (me.alive ? 1.62 - me.low * .5 : .5) - me.stepOff, me.pos.z); cam.rotation.set(me.pitch, me.yaw, me.alive ? (me.slide > 0 ? .05 * me.low : 0) : .5); shake *= Math.exp(-dt * 5); if (shake > .01) { cam.rotation.x += (Math.random() - .5) * shake * .07; cam.rotation.z += (Math.random() - .5) * shake * .07; }
+    if (clock !== null) moveAvatars(dt); hud(t);
+  } else { cam.position.set(Math.sin(t * .15) * 3 - 5, 3.4, 11); cam.lookAt(-3.5, 2, -6);  muzzle.visible = false; }
+  if (inviteUntil > 0 && t > inviteUntil) { inviteUntil = 0; $('invite').hidden = true; } animateSkins(t);
+  drawPads(t); moveFx(dt); moveNades(dt);
+  if (inMatch()) world.packs.forEach((g, i) => { g.visible = !!snap?.packs?.[i]; g.rotation.y = t * 1.5; });
+  renderer.clear(); renderer.render(scene, cam); renderer.clearDepth(); renderer.render(gunScene, gunCam);
+}
+frame();
+if (location.hash.startsWith('#debug')) window.dbg = { me, net, openShop, openParty, openCase, answer, setTab(k) { tab = k; drawShop(); }, get party() { return party; }, get nadeLeft() { return nadeUntil - now(); }, get prof() { return prof; }, get kind() { return kind; }, get W() { return WEAPONS; }, slots, keys, avatars, renderer, send, get room() { return room; }, get snap() { return snap; }, get roster() { return roster; }, get ammo() { return ammo; }, set fire(v) { mouseL = v; fired = false; }, set aim(v) { mouseR = v; }, setWeapon, get clock() { return clock; }, now };

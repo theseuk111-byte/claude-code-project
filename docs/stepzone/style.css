@@ -137,3 +137,31 @@ dt{font-weight:700}dd{margin:0;color:var(--dim)}
 
 #who{color:var(--dim);font-size:15px;min-height:24px;margin:14px 0}claude-share{--claude-color:#f3efe6;display:inline-block}
 #party .code{display:flex;align-items:center;gap:14px}#mycode{font-size:34px;letter-spacing:.08em;font-variant-numeric:tabular-nums;color:var(--amber);user-select:text}
+.col{display:flex;flex-direction:column}#solo{border:0;padding:12px;margin-top:10px;font-weight:700;background:rgba(255,255,255,.14);cursor:pointer}#solo:hover:not(:disabled){background:rgba(255,255,255,.24)}
+.fine{margin:0;font-size:13px;color:var(--dim)}
+@media (max-height:520px){
+ .panel{padding-top:14px;padding-bottom:14px}h1{font-size:44px;margin-bottom:12px}#title h1 br{display:none}#title form{width:min(640px,100%);display:grid;grid-template-columns:1fr 1fr;column-gap:32px}#title h1{grid-column:1/-1}
+ #nick,#code{margin-bottom:14px}#colors{margin:0}#err{min-height:0;margin:8px 0 4px}
+}
+/* 휴대폰·태블릿 조작 */
+#pad{position:fixed;inset:0;touch-action:none;-webkit-touch-callout:none}
+#pad button{position:absolute;border:2px solid rgba(255,255,255,.55);border-radius:50%;background:rgba(20,25,23,.5);font-weight:800;font-size:15px;padding:0;width:64px;height:64px;touch-action:none}
+#pad button.down{background:rgba(255,255,255,.4)}#pad button.on{background:var(--amber);color:#231a05}
+#pad #bfire{width:88px;height:88px;font-size:18px;background:rgba(190,60,40,.62);right:calc(100px + env(safe-area-inset-right));bottom:84px}
+#pad #bfire.down{background:rgba(255,110,85,.9)}
+#pad #bjump{right:calc(20px + env(safe-area-inset-right));bottom:44px}#pad #bslide{right:calc(20px + env(safe-area-inset-right));bottom:122px}
+#pad #baim{right:calc(112px + env(safe-area-inset-right));bottom:184px}#pad #bload{right:calc(204px + env(safe-area-inset-right));bottom:70px;width:56px;height:56px}
+#bar{position:absolute;top:10px;right:calc(12px + env(safe-area-inset-right));display:flex;gap:6px}
+#pad #bar button{position:static;width:auto;height:44px;min-width:52px;padding:0 10px;border-radius:8px;border-width:1px;font-size:14px}
+body:not(.match) .fight,.match .calm{display:none}
+#stick{position:absolute;width:120px;height:120px;margin:-60px;border:2px solid rgba(255,255,255,.45);border-radius:50%;background:rgba(20,25,23,.3);pointer-events:none}
+#stick i{position:absolute;left:32px;top:32px;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.6)}
+.touch #iron{left:calc(16px + env(safe-area-inset-left));top:12px;font-size:19px}.touch #gain{left:calc(16px + env(safe-area-inset-left));top:70px}
+.touch #life{left:calc(16px + env(safe-area-inset-left));top:40px;bottom:auto;gap:10px}.touch #hp{font-size:26px;min-width:46px}.touch .bar{width:110px}
+.touch #mates{left:calc(16px + env(safe-area-inset-left));top:94px;font-size:13px}.touch #chat{left:calc(16px + env(safe-area-inset-left));top:140px;bottom:auto;width:min(300px,40vw);font-size:14px}.touch #say{font-size:16px}
+.touch #top{top:14px;font-size:20px;gap:10px;left:42%}.touch #feed{top:62px;right:calc(12px + env(safe-area-inset-right));font-size:13px}
+.touch #gun{right:auto;left:46%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom));text-align:center}.touch #ammo{font-size:28px}.touch #slots{justify-content:center;margin-top:4px}
+.touch #slots span{pointer-events:auto;touch-action:none;padding:10px 12px;font-size:13px;white-space:nowrap}
+.touch #shop{padding:12px max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left))}.touch #shop header{gap:8px;margin-bottom:10px}.touch #shop h2{display:none}.touch #shop>p{margin-top:6px;font-size:12px}
+.touch .pc{display:none}.touch #banner{top:26%}.touch #reel{gap:4px}.touch #won{font-size:28px;min-height:36px;margin:4px 0 0}.touch #invite{top:64px}
+.touch #goods img{height:74px}.touch #goods p{min-height:0}@media (orientation:portrait){.touch #life{top:92px}.touch #gain{top:124px}.touch #mates{top:126px}.touch #chat{top:170px;width:60vw}.touch #top{top:62px;left:50%}.touch #feed{top:96px}.touch #gun{left:50%}.touch #bfire{bottom:120px!important}.touch #baim{bottom:220px!important}.touch #bjump{bottom:80px!important}.touch #bslide{bottom:158px!important}.touch #bload{bottom:106px!important}}

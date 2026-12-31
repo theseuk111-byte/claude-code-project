@@ -174,3 +174,7 @@ body:not(.match) .fight,.match .calm{display:none}
 .touch #goods button{min-height:44px;touch-action:manipulation}.touch #goods ul{margin:2px 0 6px;font-size:12px;display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.touch #goods li{padding:1px 0 1px 8px;margin-bottom:2px}
 .touch #goods.case{grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
 @media (orientation:portrait){.touch #life{top:92px}.touch #gain{top:124px}.touch #mates{top:126px}.touch #chat{top:170px;width:60vw}.touch #top{top:62px;left:50%}.touch #feed{top:96px}.touch #gun{left:50%}.touch #bfire{bottom:120px!important}.touch #baim{bottom:220px!important}.touch #bjump{bottom:80px!important}.touch #bslide{bottom:158px!important}.touch #bload{bottom:106px!important}}
+
+/* 카타나 반사 */
+#ammo.skill{font-size:26px;color:#9df6ff}.touch #ammo.skill{font-size:18px}#pad #baim.skill{background:rgba(60,190,215,.75)}
+.parry #hud:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 90px 18px rgba(90,230,255,.7)}.parry #cross i{background:#9df6ff}

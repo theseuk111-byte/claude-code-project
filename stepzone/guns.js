@@ -43,6 +43,7 @@ export function buildGun(model, skin) {
   const dotSight = (f, y) => { ext([[f - .035, y], [f + .035, y], [f + .03, y + .014], [f - .03, y + .014]], .026, M.black); tube(.021, f - .036, f + .036, y + .034, M.black, { open: true }); tube(.0185, f - .035, f + .035, y + .034, M.rubber, { open: true }).material = M.black; for (const e of [f - .034, f + .034]) { const r = put(new THREE.TorusGeometry(.0195, .0025, 8, 24), M.dark); r.position.set(0, y + .034, -e); } const d = put(new THREE.SphereGeometry(.0011, 8, 6), M.dot); d.position.set(0, y + .034, -f); side(.008, .02, f, y + .034, M.dark, .024); return y + .034; };
   const muzzle = (f, l, r, y) => { tube(r, f, f + l, y, M.black); for (let i = 0; i < 3; i++) box(.006, .004, r * 2.06, f + l * (.3 + i * .22), y + r * .4, M.rubber); };
   let tip = -.7, sight = .09;
+  if (model === 'knife' && (skin === 'karambit' || skin === 'balisong')) model = skin;  // 모양까지 바뀌는 칼 스킨
   switch (model) {
     case 'ak':
       extP([[-.13, -.042], [.15, -.042], [.17, -.02], [.17, .026], [-.13, .026]], .042, M.dark); ext([[-.125, .026], [.135, .026], [.13, .046], [.11, .053], [-.09, .053], [-.125, .04]], .036, M.black, { bevel: .009 });
@@ -109,6 +110,22 @@ export function buildGun(model, skin) {
     case 'knife':
       extP([[.05, -.014], [.17, -.015], [.225, -.004], [.262, .018], [.2, .019], [.05, .017]], .0062, M.blade, { bevel: .0026 }); box(.09, .003, .0068, .12, .008, M.dark); for (let i = 0; i < 5; i++) box(.004, .006, .0065, .064 + i * .009, .017, M.dark); ext([[.036, -.03], [.052, -.028], [.052, .026], [.036, .028]], .018, M.steel);
       ext([[-.085, -.016], [-.05, -.02], [-.02, -.014], [.01, -.02], [.038, -.016], [.038, .017], [-.02, .02], [-.085, .016]], .026, M.rubber, { bevel: .008 }); for (let i = 0; i < 5; i++) box(.004, .036, .0275, -.066 + i * .02, 0, M.black); ext([[-.1, -.015], [-.082, -.019], [-.082, .019], [-.1, .015]], .024, M.steel); tip = -.26; break;
+    case 'karambit': { // 아래로 휜 갈고리 칼날, 끝에 손가락 고리
+      const q = (a, b, c) => Array.from({ length: 15 }, (_, i) => { const t = i / 14, u = 1 - t; return [u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1]]; });
+      extP([...q([.04, -.016], [.142, -.012], [.196, -.115]), ...q([.04, .022], [.196, .046], [.2, -.113]).reverse()], .0066, M.blade, { bevel: .0028 });
+      for (let i = 0; i < 4; i++) box(.004, .007, .007, .058 + i * .011, .0245 + i * .0016, M.dark);
+      ext([[.03, -.021], [.05, -.02], [.05, .025], [.03, .026]], .022, M.steel);
+      ext([[-.085, -.03], [-.066, -.026], [-.05, -.017], [-.034, -.022], [-.018, -.015], [-.002, -.021], [.014, -.014], [.034, -.018], [.034, .022], [-.01, .021], [-.05, .012], [-.088, -.004]], .024, M.rubber, { bevel: .008 });
+      for (const [f, y] of [[-.052, -.003], [-.01, .003], [.022, .004]]) side(.0045, .026, f, y, M.brass);
+      { const r = put(new THREE.TorusGeometry(.0205, .0062, 12, 30), M.steel); r.rotation.y = Math.PI / 2; r.position.set(0, -.024, .11); } tip = -.2; break; }
+    case 'balisong': { // 곧은 칼날과 둘로 갈라지는 손잡이
+      extP([[.03, -.013], [.15, -.015], [.212, -.008], [.246, .008], [.2, .0135], [.03, .014]], .0058, M.blade, { bevel: .0025 }); box(.1, .0028, .0064, .115, .005, M.dark);
+      for (const k of [-1, 1]) {
+        const y = f => k * (.0125 + (.03 - f) * .055), strip = (a, b, h) => [[a, y(a) - h], [b, y(b) - h], [b, y(b) + h], [a, y(a) + h]], holes = []; for (let i = 0; i < 5; i++) holes.push(strip(-.116 + i * .027, -.1 + i * .027, .0042));
+        ext(strip(-.132, .036, .0092), .02, M.dark, { bevel: .003, holes }); extP(strip(-.13, .03, .0035), .008, M.steel, { bevel: .001 });
+        side(.0052, .0235, .026, y(.026), M.brass); side(.0034, .022, -.126, y(-.126), M.chrome);
+      }
+      ext([[-.146, -.026], [-.134, -.026], [-.134, .012], [-.146, .012]], .007, M.chrome, { bevel: .002 }); tip = -.245; break; }
     case 'machete':
       extP([[.05, -.018], [.3, -.026], [.4, -.03], [.448, -.008], [.462, .036], [.05, .02]], .0062, M.blade, { bevel: .0026 }); for (let i = 0; i < 8; i++) box(.006, .008, .0066, .09 + i * .017, .021, M.dark); ext([[-.11, -.03], [-.09, -.02], [.04, -.018], [.055, -.024], [.055, .022], [-.09, .02], [-.112, .008]], .026, M.wood, { bevel: .008 }); for (const f of [-.065, -.01, .035]) side(.0055, .028, f, 0, M.brass); tip = -.46; break;
     case 'katana': {

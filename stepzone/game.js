@@ -387,7 +387,7 @@ function drawBoard(title) {
 
 // ---------- 상점 ----------
 const nearShop = () => { const s = mapData.lobby.shop; return Math.hypot(me.pos.x - s.x, me.pos.z - s.z) < s.r + .6; };
-function openShop() { if (room !== 'lobby' || shopOpen) return; shopOpen = true; panel = 'shop'; release(); drawShop(); $('shop').hidden = false; $('pause').hidden = true; document.exitPointerLock?.(); }
+function openShop() { if (room !== 'lobby' || shopOpen) return; shopOpen = true; panel = 'shop'; release(); $('shop').hidden = false; $('pause').hidden = true; drawShop(); document.exitPointerLock?.(); }
 function closeShop(relock) { if (!shopOpen) return; shopOpen = false; $('shop').hidden = $('party').hidden = $('reel').hidden = true; if (relock) lock(); }
 let tab = 'gun';
 function drawShop() {

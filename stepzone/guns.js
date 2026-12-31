@@ -130,7 +130,9 @@ export function buildGun(model, skin) {
 
 // 상점 그림. 한 번 그린 것은 다시 쓴다
 let shot; const pics = {};
-export function icon(model, skin) {
+// 그림을 못 그리는 기기에서도 상점은 쓸 수 있어야 한다
+export function icon(model, skin) { try { return paint(model, skin); } catch (e) { console.warn('icon', e); return 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='; } }
+function paint(model, skin) {
   const key = model + '|' + (skin ?? ''); if (pics[key]) return pics[key];
   if (!shot) {
     const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(400, 188); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15;

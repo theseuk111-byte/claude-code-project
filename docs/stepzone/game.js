@@ -35,7 +35,7 @@ useWorld(world);
 
 // ---------- 상태 ----------
 const me = { id: 0, pos: new THREE.Vector3(0, 0, 9), vel: new THREE.Vector3(), yaw: 0, pitch: 0, ground: true, alive: true, hp: 100, w: 0, epoch: -1, team: -1, stepOff: 0, low: 0, lowOn: false, slide: 0, slideNext: 0, wantSlide: 0, sx: 0, sz: 0 };
-let parryUntil = 0, parryAt = 0;  // 카타나 반사: 켜진 시간, 다시 쓸 수 있는 시간
+let parryUntil = 0, parryAt = 0, parryMix = 0, parryHit = 0, parryCount = 0, bladeSpin = 0;  // 카타나 반사: 켜진 시간, 다시 쓸 수 있는 시간, 동작 섞기, 튕긴 충격, 튕긴 수, 칼 회전
 let party = [], inviteUntil = 0, nadeUntil = 0, panel = 'shop';
 const skinKey = (w, id) => limits.skins?.[(id === undefined ? prof.skin : roster.get(id)?.skin)?.[w] ?? -1]?.key;
 let WEAPONS = [], ammo = [], kind = '', prof = { iron: 0, owned: [], load: [0, -1, 1, 2], skins: [], skin: [] }, shopOpen = false, roundMsg = null, reloadEnd = 0, nextFire = 0, room = 'title', roster = new Map(), snap = null, joined = false, limits = {};
@@ -159,13 +159,14 @@ const on = {
     flash(o);
   },
   parry(m) {
-    if (m.id === me.id) { parryUntil = now() + limits.parryTime; parryAt = now() + limits.parryCool; slotKey = ''; }
+    if (m.id === me.id) { parryUntil = now() + limits.parryTime; parryAt = now() + limits.parryCool; parryCount = 0; bladeSpin = 0; slotKey = ''; }
     const a = avatars.get(m.id); if (a) a.parryUntil = now() + limits.parryTime;
     const v = a ? 1 / (1 + a.root.position.distanceTo(me.pos) * .1) : 1; tone(1200, .5, .22 * v, 'triangle', 2400); tone(1810, .7, .1 * v);
   },
   deflect(m) {
     const to = new THREE.Vector3(...m.to), model = WEAPONS[m.w].model; let p;
-    for (const q of m.at) { p = new THREE.Vector3(...q); trace(p, to, true, model); trace(p.clone().addScaledVector(to.clone().sub(p).normalize(), .6), p, true, model); }
+    for (const q of m.at) { p = new THREE.Vector3(...q); bounce(p, to); }
+    if (m.id === me.id) { parryHit = 1; parryCount += m.at.length; shake = Math.max(shake, .25); slotKey = ''; } else { const a = avatars.get(m.id); if (a) a.parryHit = 1; }
     const v = m.id === me.id ? 1 : 1 / (1 + p.distanceTo(me.pos) * .08); flash(p); tone(2600, .28, .35 * v, 'triangle', 1900); tone(3900, .16, .16 * v, 'square', 3100); if (m.id !== me.id) whizz(model, p, [m.to]);
   },
   hit(m) {
@@ -228,13 +229,18 @@ function moveAvatars(dt) {
     if (WEAPONS[a.w]) holdGun(a, a.w, WEAPONS[a.w].model, skinKey(a.w, id)); a.swing = Math.max(0, (a.swing ?? 0) - dt * 5); if (WEAPONS[a.w]?.kind !== 'gun') a.arms.rotation.x += Math.sin(a.swing * Math.PI) * .9; a.tag.visible = a.alive;
     const guard = a.alive && now() < (a.parryUntil ?? 0) && WEAPONS[a.w]?.skill;  // 반사 중에는 푸른 막이 보인다
     if (guard && !a.shield) { a.shield = new THREE.Mesh(new THREE.IcosahedronGeometry(1.15, 1), new THREE.MeshBasicMaterial({ color: '#6ff0ff', wireframe: true, transparent: true, opacity: .55, depthWrite: false })); a.shield.position.y = 1; a.root.add(a.shield); }
-    if (a.shield) { a.shield.visible = !!guard; a.shield.rotation.y += dt * 5; }
+    if (a.shield) { a.shield.visible = !!guard; a.shield.rotation.y += dt * 5; a.parryHit = Math.max(0, (a.parryHit ?? 0) - dt * 5); a.shield.material.opacity = .22 + a.parryHit * .7; a.shield.scale.setScalar(1 + a.parryHit * .12); }
+    if (WEAPONS[a.w]?.skill) {
+      const h = holdGun(a, a.w, WEAPONS[a.w].model, skinKey(a.w, id)); a.parryMix = clamp((a.parryMix ?? 0) + (guard ? dt * 10 : -dt * 7), 0, 1); a.spin = guard || a.parryMix > 0 ? (a.spin ?? 0) + dt * 21 : 0;
+      h.quaternion.identity().slerp(whirl(a.spin), a.parryMix); h.position.set(.17 * (1 - a.parryMix), .08 * a.parryMix, -.45 - .2 * a.parryMix);
+      if (!a.trail) { a.trail = bladeTrail(.95); a.arms.add(a.trail); } a.trail.visible = a.parryMix > .05; a.trail.material.opacity = .4 * a.parryMix; a.trail.position.copy(h.position); a.trail.rotation.z = Math.PI - a.spin; if (guard) a.arms.rotation.x = pitch * .5 + a.parryHit * .15;
+    } else if (a.trail) a.trail.visible = false;
     a.suit.emissive.set(a.prot && inMatch() ? '#555555' : '#000000');
   }
 }
 
 // ---------- 총알 효과 ----------
-const fx = [], tracerGeo = new THREE.BoxGeometry(.025, .025, 1), sparkGeo = new THREE.BoxGeometry(.05, .05, .05);
+const fx = [], tracerGeo = new THREE.BoxGeometry(.025, .025, 1), sparkGeo = new THREE.BoxGeometry(.05, .05, .05), ringGeo = new THREE.RingGeometry(.8, 1, 28);
 const flashLight = new THREE.PointLight('#ffc36b', 0, 9); scene.add(flashLight);
 let shake = 0;
 function trace(a, b, spark, model) {
@@ -243,6 +249,19 @@ function trace(a, b, spark, model) {
   m.position.lerpVectors(a, b, .5); m.lookAt(b); m.scale.z = d; scene.add(m); fx.push({ m, life: .07, max: .07 });
   if (spark) for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: '#e8d6a8', transparent: true })); s.position.copy(b); scene.add(s); fx.push({ m: s, life: .35, max: .35, v: new THREE.Vector3((Math.random() - .5) * 4, Math.random() * 4, (Math.random() - .5) * 4) }); }
 }
+// 튕겨 나가는 총알: 푸른 줄이 쏜 사람에게 돌아가고, 부딪힌 자리에 불꽃과 고리가 퍼진다
+function bounce(p, to) {
+  const add = (geo, color, life, o = {}) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.position.copy(p); scene.add(m); fx.push({ m, life, max: life, ...o }); return m; };
+  const d = p.distanceTo(to); if (d > .5) { const m = add(tracerGeo, '#7df3ff', .28); m.position.lerpVectors(p, to, .5); m.lookAt(to); m.scale.set(2.6, 2.6, d); }
+  add(ringGeo, '#9df6ff', .3, { grow: .7 }).lookAt(cam.position);
+  const away = to.clone().sub(p).normalize(); for (let i = 0; i < 9; i++) add(sparkGeo, i % 3 ? '#ffe08a' : '#b8faff', .4, { v: away.clone().multiplyScalar(2 + Math.random() * 5).add(new THREE.Vector3((Math.random() - .5) * 6, Math.random() * 4, (Math.random() - .5) * 6)) });
+}
+// 칼이 도는 자리에 남는 잔상. 칼 바로 뒤가 가장 밝다
+function bladeTrail(r) {
+  const g = new THREE.RingGeometry(r * .12, r, 40, 1, 0, 2.2), n = g.attributes.position, c = []; for (let i = 0; i < n.count; i++) { let a = Math.atan2(n.getY(i), n.getX(i)); if (a < -.01) a += Math.PI * 2; const k = Math.max(0, 1 - a / 2.2) ** 1.6; c.push(.35 * k, .9 * k, k); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+}
+const AXIS = new THREE.Vector3(0, 0, 1), FLAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)), whirl = a => new THREE.Quaternion().setFromAxisAngle(AXIS, -a).multiply(FLAT);
 function flash(p) { flashLight.position.copy(p); flashLight.intensity = 22; }
 function moveFx(dt) {
   flashLight.intensity *= Math.exp(-dt * 30);
@@ -291,7 +310,12 @@ function moveNades(dt) {
 const muzzle = new THREE.Mesh(new THREE.OctahedronGeometry(.05), new THREE.MeshBasicMaterial({ color: '#ffd98a' })); gunScene.add(muzzle); let muzzleT = 0, swap = 0;
 function setWeapon(w) { if (w === undefined || w === me.w || !WEAPONS[w] || !inMatch()) return; me.w = w; reloadEnd = 0; swap = 1; if (WEAPONS[w].skill && mouseR) { mouseR = false; $('baim')?.classList.remove('on'); } nextFire = Math.max(nextFire, now() + .3); tone(300, .05, .12, 'square'); sendState(); }
 const guarding = () => now() < parryUntil && me.alive && !!W()?.skill;
-function useSkill() { if (!W()?.skill || !inMatch() || !me.alive || ended || (kind === 'duel' && snap?.phase !== 'fight') || now() < parryAt) return; parryAt = now() + .4; sendState(); send({ t: 'k' }); }  // 진짜 시간은 서버의 답(parry)으로 맞춘다
+let askedAt = 0;
+function useSkill(draw) {
+  if (draw && inMatch() && !W()?.skill) setWeapon(slots().find(w => WEAPONS[w].skill));  // F는 다른 무기를 들고 있어도 카타나를 뽑으며 쓴다
+  if (!W()?.skill || !inMatch() || !me.alive || ended || (kind === 'duel' && snap?.phase !== 'fight') || now() < parryAt) return; parryAt = now() + .4; sendState(); send({ t: 'k' });
+  const at = askedAt = now(); setTimeout(() => { if (askedAt === at && parryUntil < at && me.alive && inMatch() && !ended && (kind !== 'duel' || snap?.phase === 'fight')) notice('반사가 안 됐어요. 방을 연 사람이 새로고침해야 할 수 있어요'); }, 1500);
+}  // 진짜 시간은 서버의 답(parry)으로 맞춘다
 function reload() { if (!inMatch() || !me.alive || W().kind !== 'gun' || reloadEnd || ammo[me.w] >= WEAPONS[me.w].mag) return; reloadEnd = now() + WEAPONS[me.w].reload; send({ t: 'r' }); tone(240, .06, .15, 'square'); }
 function rayWall(o, d) {
   let best = d.y < 0 ? -o.y / d.y : 120;
@@ -322,7 +346,16 @@ function shoot() {
   me.pitch = clamp(me.pitch + w.kick, -1.55, 1.55); me.yaw += (Math.random() - .5) * w.kick * .8;
   if (ammo[me.w] === 0) setTimeout(() => { if (ammo[me.w] === 0) reload(); }, 150);
 }
+// 내 화면의 반사: 칼을 앞으로 뻗어 바람개비처럼 돌리고, 총알을 튕길 때마다 밀려났다가 돌아온다
+let trail = null; const fan = new THREE.Vector3();
+function drawParry(g, dt, sw) {
+  const on = guarding(); parryMix = clamp(parryMix + (on ? dt * 11 : -dt * 6), 0, 1); parryHit = Math.max(0, parryHit - dt * 6); if (!trail) { trail = bladeTrail(.5); gunScene.add(trail); }
+  if (parryMix <= 0) return; bladeSpin += dt * (on ? 21 : 9); const k = parryMix * parryMix * (3 - 2 * parryMix) * (1 - Math.min(1, sw));
+  fan.set(.03 + parryHit * .05, -.16 - parryHit * .03, -1.15 + parryHit * .2); g.position.lerp(fan, k); g.quaternion.slerp(whirl(bladeSpin), k);
+  trail.visible = k > .05; trail.position.copy(g.position); trail.rotation.z = Math.PI - bladeSpin; trail.material.opacity = k * (.3 + parryHit * .45);
+}
 function drawGun(dt, t) {
+  if (trail) trail.visible = false; if (!W()?.skill) parryMix = 0;
   for (const k in guns) guns[k].visible = false; muzzle.visible = false; const w = W(), i = me.w; if (!w) return;
   const aim = mouseR && inMatch() && me.alive && !reloadEnd && w.kind === 'gun' ? 1 : 0; ads += (aim - ads) * Math.min(1, dt * 14);
   kick *= Math.exp(-dt * 13); bloom = Math.max(0, bloom - dt * 1.6); swap = Math.max(0, swap - dt * 3.5); muzzleT -= dt;
@@ -333,7 +366,7 @@ function drawGun(dt, t) {
   const g = gunOf(i), sw = Math.sin(Math.min(1, kick) * Math.PI); g.visible = w.kind !== 'nade' || ammo[i] > 0;
   g.position.set(.2 * (1 - ads) + Math.sin(t * 9) * bob, -.21 + ads * (.21 - g.userData.sight * .82) + Math.abs(Math.cos(t * 9)) * bob - swap * .3 - rl * .13, -.6 + kick * .07 - ads * .1);
   g.rotation.set(kick * .07 - rl * .7 - swap * .8, me.run ? .45 : 0, rl * .5 + (me.slide > 0 ? .28 : 0));
-  if (w.kind === 'melee') { g.position.x -= sw * .28; g.position.z -= sw * .14; g.position.y += .06; g.rotation.set(.5 - sw * .5, .25 + sw * 1.0, -.35 - sw * .8); if (guarding() && sw < .1) { g.position.set(.24, -.13 + Math.sin(t * 40) * .004, -.62); g.rotation.set(.35, 1.25, .25); } }
+  if (w.kind === 'melee') { g.position.x -= sw * .28; g.position.z -= sw * .14; g.position.y += .06; g.rotation.set(.5 - sw * .5, .25 + sw * 1.0, -.35 - sw * .8); if (w.skill) drawParry(g, dt, sw); }
   else if (w.kind === 'nade') { g.position.z -= sw * .2; g.position.y += sw * .2; }
   if (muzzleT > 0 && w.kind === 'gun') { muzzle.visible = true; muzzle.position.set(0, .015, g.userData.tip * .82).applyEuler(g.rotation).add(g.position); muzzle.scale.setScalar(.8 + Math.random()); }
 }
@@ -343,7 +376,7 @@ let bannerUntil = 0;
 function banner(a, b, t = 0) { const e = $('banner'); if (e.children[0].textContent !== a) e.children[0].textContent = a; if (e.children[1].textContent !== b) e.children[1].textContent = b; e.classList.add('on'); bannerUntil = now() + t; }
 const text = (id, s) => { const e = $(id); if (e.textContent !== s) e.textContent = s; };
 let lastCount = -1, slotKey = '';
-function skillText() { if (!W()?.skill) return ''; const l = Math.ceil(parryAt - now()); return guarding() ? '반사 중!' : l > 0 ? `반사 ${l}초` : touch ? '반사 준비됨' : '우클릭: 반사'; }
+function skillText() { if (!W()?.skill) return ''; const l = Math.ceil(parryAt - now()); return guarding() ? (parryCount ? `반사! x${parryCount}` : '반사 중!') : l > 0 ? `반사 ${l}초` : touch ? '반사 준비됨' : '우클릭: 반사'; }
 function hud(t) {
   const m = inMatch(); $('life').hidden = $('gun').hidden = !m; $('cross').hidden = m && (ads > .6 || !me.alive || ended);
   $('cross').style.setProperty('--g', (m ? 6 + bloom * 12 + (W().pellets > 1 ? 14 : 0) + Math.hypot(me.vel.x, me.vel.z) * .8 : 6) + 'px');
@@ -530,7 +563,7 @@ addEventListener('keydown', e => {
   keys[ARROW[e.code] ?? e.code] = true;
   if (e.repeat) return;
   if (e.code === 'KeyC') me.wantSlide = .4;
-  if (e.code === 'KeyF') useSkill(); else if (e.code === 'KeyR') reload(); else if (e.code === 'KeyP') openParty(); else if (e.code.startsWith('Digit')) setWeapon(slots()[+e.code[5] - 1]);
+  if (e.code === 'KeyF') useSkill(true); else if (e.code === 'KeyR') reload(); else if (e.code === 'KeyP') openParty(); else if (e.code.startsWith('Digit')) setWeapon(slots()[+e.code[5] - 1]);
   else if (room === 'lobby' && (e.code === 'KeyB' || (e.code === 'KeyE' && nearShop()))) openShop();
   else if (e.code === 'Tab' && !ended) { $('board').hidden = false; drawBoard('점수판'); }
   else if (e.code === 'Enter') { release(); $('say').hidden = false; $('say').focus(); }
@@ -618,4 +651,4 @@ function frame() {
   renderer.clear(); renderer.render(scene, cam); renderer.clearDepth(); renderer.render(gunScene, gunCam);
 }
 frame();
-if (location.hash.startsWith('#debug')) window.dbg = { me, net, joy, get touch() { return touchOn; }, get mouse() { return [mouseL, mouseR]; }, openShop, openParty, openCase, answer, setTab(k) { tab = k; drawShop(); }, get party() { return party; }, get nadeLeft() { return nadeUntil - now(); }, get prof() { return prof; }, get kind() { return kind; }, get W() { return WEAPONS; }, slots, keys, avatars, renderer, send, get room() { return room; }, get snap() { return snap; }, get roster() { return roster; }, get ammo() { return ammo; }, set fire(v) { mouseL = v; fired = false; }, set aim(v) { mouseR = v; }, setWeapon, get clock() { return clock; }, now };
+if (location.hash.startsWith('#debug')) window.dbg = { me, net, joy, get touch() { return touchOn; }, get mouse() { return [mouseL, mouseR]; }, openShop, openParty, openCase, answer, useSkill, scene, gunScene, setTab(k) { tab = k; drawShop(); }, get party() { return party; }, get nadeLeft() { return nadeUntil - now(); }, get prof() { return prof; }, get kind() { return kind; }, get W() { return WEAPONS; }, slots, keys, avatars, renderer, send, get room() { return room; }, get snap() { return snap; }, get roster() { return roster; }, get ammo() { return ammo; }, set fire(v) { mouseL = v; fired = false; }, set aim(v) { mouseR = v; }, setWeapon, get clock() { return clock; }, now };

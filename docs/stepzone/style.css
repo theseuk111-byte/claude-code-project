@@ -164,4 +164,13 @@ body:not(.match) .fight,.match .calm{display:none}
 .touch #slots span{pointer-events:auto;touch-action:none;padding:10px 12px;font-size:13px;white-space:nowrap}
 .touch #shop{padding:12px max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left))}.touch #shop header{gap:8px;margin-bottom:10px}.touch #shop h2{display:none}.touch #shop>p{margin-top:6px;font-size:12px}
 .touch .pc{display:none}.touch #banner{top:26%}.touch #reel{gap:4px}.touch #won{font-size:28px;min-height:36px;margin:4px 0 0}.touch #invite{top:64px}
-.touch #goods img{height:74px}.touch #goods p{min-height:0}@media (orientation:portrait){.touch #life{top:92px}.touch #gain{top:124px}.touch #mates{top:126px}.touch #chat{top:170px;width:60vw}.touch #top{top:62px;left:50%}.touch #feed{top:96px}.touch #gun{left:50%}.touch #bfire{bottom:120px!important}.touch #baim{bottom:220px!important}.touch #bjump{bottom:80px!important}.touch #bslide{bottom:158px!important}.touch #bload{bottom:106px!important}}
+
+/* 휴대폰 상점: 그림은 왼쪽, 이름과 단추는 오른쪽. 단추가 늘 보이게 카드를 짧게 */
+.touch #goods{gap:8px;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+.touch #goods article{display:grid;grid-template-columns:104px 1fr;grid-auto-rows:auto;column-gap:12px;align-content:center;padding:8px 12px}
+.touch #goods article>*{grid-column:2}.touch #goods article>img,.touch #goods article>.box0,.touch #goods article>.box1{grid-column:1;grid-row:1/5;width:104px;height:64px;margin:0;align-self:center}
+.touch #goods h3{font-size:16px;margin:0}.touch #goods p{display:none}.touch #goods p.rare,.touch #goods p.note{display:block;margin:0 0 4px;font-size:13px}
+.touch #goods article dl{display:flex;flex-wrap:wrap;gap:0 6px;margin:0 0 6px;font-size:12px}.touch #goods dd:not(.v){display:none}.touch #goods dd.v{margin-right:4px}
+.touch #goods button{min-height:44px;touch-action:manipulation}.touch #goods ul{margin:2px 0 6px;font-size:12px;display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.touch #goods li{padding:1px 0 1px 8px;margin-bottom:2px}
+.touch #goods.case{grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
+@media (orientation:portrait){.touch #life{top:92px}.touch #gain{top:124px}.touch #mates{top:126px}.touch #chat{top:170px;width:60vw}.touch #top{top:62px;left:50%}.touch #feed{top:96px}.touch #gun{left:50%}.touch #bfire{bottom:120px!important}.touch #baim{bottom:220px!important}.touch #bjump{bottom:80px!important}.touch #bslide{bottom:158px!important}.touch #bload{bottom:106px!important}}

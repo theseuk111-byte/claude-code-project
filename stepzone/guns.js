@@ -7,9 +7,9 @@ const M = {
   steel: mat('#8f989c', .32, .85), dark: mat('#3b4246', .4, .7), black: mat('#24292c', .5, .45), poly: mat('#343a3d', .72, .08), rubber: mat('#1d2022', .9, 0),
   wood: mat('#83451f', .48, .05), brass: mat('#d9a441', .28, .9), chrome: mat('#dce4e8', .16, .95), tan: mat('#b99763', .62, .1), olive: mat('#5d6f45', .62, .1),
   slate: mat('#566572', .45, .35), white: mat('#e6ebea', .35, .15), red: mat('#b3242f', .5, .1), yellow: mat('#e3a321', .45, .3), blade: mat('#c9d3d8', .2, .9),
-  glass: mat('#1d4a66', .05, .9), glow: new THREE.MeshBasicMaterial({ color: '#4ff0e0' }), dot: new THREE.MeshBasicMaterial({ color: '#ff3b30' })
+  glass: mat('#1d4a66', .05, .9), glow: new THREE.MeshBasicMaterial({ color: '#4ff0e0' }), hell: new THREE.MeshBasicMaterial({ color: '#ff2a1e' }), dot: new THREE.MeshBasicMaterial({ color: '#ff3b30' })
 };
-M.glow.userData.shared = M.dot.userData.shared = true;
+M.glow.userData.shared = M.hell.userData.shared = M.dot.userData.shared = true;
 
 const geoCache = {};
 function shapeGeo(pts, width, bevel, holes) {
@@ -43,7 +43,7 @@ export function buildGun(model, skin) {
   const dotSight = (f, y) => { ext([[f - .035, y], [f + .035, y], [f + .03, y + .014], [f - .03, y + .014]], .026, M.black); tube(.021, f - .036, f + .036, y + .034, M.black, { open: true }); tube(.0185, f - .035, f + .035, y + .034, M.rubber, { open: true }).material = M.black; for (const e of [f - .034, f + .034]) { const r = put(new THREE.TorusGeometry(.0195, .0025, 8, 24), M.dark); r.position.set(0, y + .034, -e); } const d = put(new THREE.SphereGeometry(.0011, 8, 6), M.dot); d.position.set(0, y + .034, -f); side(.008, .02, f, y + .034, M.dark, .024); return y + .034; };
   const muzzle = (f, l, r, y) => { tube(r, f, f + l, y, M.black); for (let i = 0; i < 3; i++) box(.006, .004, r * 2.06, f + l * (.3 + i * .22), y + r * .4, M.rubber); };
   let tip = -.7, sight = .09;
-  if (model === 'knife' && (skin === 'karambit' || skin === 'balisong')) model = skin;  // 모양까지 바뀌는 칼 스킨
+  if (model === { karambit: 'knife', balisong: 'knife', demon: 'katana' }[skin]) model = skin;  // 모양까지 바뀌는 칼 스킨
   switch (model) {
     case 'ak':
       extP([[-.13, -.042], [.15, -.042], [.17, -.02], [.17, .026], [-.13, .026]], .042, M.dark); ext([[-.125, .026], [.135, .026], [.13, .046], [.11, .053], [-.09, .053], [-.125, .04]], .036, M.black, { bevel: .009 });
@@ -110,6 +110,15 @@ export function buildGun(model, skin) {
     case 'knife':
       extP([[.05, -.014], [.17, -.015], [.225, -.004], [.262, .018], [.2, .019], [.05, .017]], .0062, M.blade, { bevel: .0026 }); box(.09, .003, .0068, .12, .008, M.dark); for (let i = 0; i < 5; i++) box(.004, .006, .0065, .064 + i * .009, .017, M.dark); ext([[.036, -.03], [.052, -.028], [.052, .026], [.036, .028]], .018, M.steel);
       ext([[-.085, -.016], [-.05, -.02], [-.02, -.014], [.01, -.02], [.038, -.016], [.038, .017], [-.02, .02], [-.085, .016]], .026, M.rubber, { bevel: .008 }); for (let i = 0; i < 5; i++) box(.004, .036, .0275, -.066 + i * .02, 0, M.black); ext([[-.1, -.015], [-.082, -.019], [-.082, .019], [-.1, .015]], .024, M.steel); tip = -.26; break;
+    case 'demon': { // 마왕의 검: 가시 돋은 검은 칼날, 뿔 달린 코등이, 붉은 눈
+      const c = f => f * f * .1, dn = [], up = []; for (let i = 0; i <= 14; i++) { const f = .02 + i * .05; dn.push([f, c(f) - .019 - (i > 10 ? 0 : .004 * Math.sin(i * 1.1))]); }
+      for (let i = 0; i < 13; i++) { const f = .03 + i * .052; up.push([f, c(f) + .017]); if (i & 1 && i < 12) up.push([f + .006, c(f) + .045 - i * .0012], [f + .03, c(f) + .019]); } up.push([.775, .088]);
+      extP([...dn, ...up.reverse()], .0085, M.blade, { bevel: .0034 });
+      ext([...Array.from({ length: 13 }, (_, i) => { const f = .03 + i * .05; return [f, c(f) - .003]; }), ...Array.from({ length: 13 }, (_, i) => { const f = .63 - i * .05; return [f, c(f) + .003]; })], .0098, M.hell, { bevel: .001 });
+      for (const k of [-1, 1]) { ext([[-.022, 0], [.012, 0], [.022, k * .03], [.052, k * .062], [.1, k * .074], [.05, k * .083], [.008, k * .066], [-.016, k * .034]], .02, M.black, { bevel: .005 }); ext([[-.012, k * .012], [-.004, k * .036], [-.034, k * .058], [-.028, k * .03]], .014, M.dark, { bevel: .003 }); }
+      side(.022, .03, 0, 0, M.dark); side(.0125, .034, 0, 0, M.hell); side(.0045, .036, 0, 0, M.black);
+      ext([[-.25, -.018], [-.12, -.014], [-.012, -.016], [-.012, .016], [-.12, .014], [-.25, .012]], .025, M.black, { bevel: .009 }); for (let i = 0; i < 10; i++) { const o = box(.006, .036, .0272, -.232 + i * .022, -.001, M.red); o.rotation.x = i & 1 ? .5 : -.5; }
+      ext([[-.31, -.004], [-.268, -.03], [-.245, -.02], [-.245, .016], [-.268, .026]], .026, M.black, { bevel: .005 }); side(.0075, .031, -.266, -.002, M.hell); tip = -.76; break; }
     case 'karambit': { // 아래로 휜 갈고리 칼날, 끝에 손가락 고리
       const q = (a, b, c) => Array.from({ length: 15 }, (_, i) => { const t = i / 14, u = 1 - t; return [u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1]]; });
       extP([...q([.04, -.016], [.142, -.012], [.196, -.115]), ...q([.04, .022], [.196, .046], [.2, -.113]).reverse()], .0066, M.blade, { bevel: .0028 });

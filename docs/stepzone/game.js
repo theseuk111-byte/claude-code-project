@@ -112,7 +112,7 @@ function refill(fresh) { ammo = WEAPONS.map((w, i) => w.kind === 'nade' && !fres
 const nameOf = id => roster.get(id)?.name ?? '?';
 
 const on = {
-  welcome(m) { me.id = m.id; WEAPONS = RULES.weapons; limits = RULES; joined = true; clock = null; party = []; inviteUntil = 0; $('invite').hidden = true; $('title').hidden = true; $('hud').hidden = false; refill(true); if (!locked && !freeLook && net.remote && $('code')) notice('화면을 클릭하면 움직일 수 있어요'); },
+  welcome(m) { me.id = m.id; WEAPONS = RULES.weapons; limits = RULES; joined = true; clock = null; party = []; inviteUntil = 0; $('invite').hidden = true; $('title').hidden = true; $('hud').hidden = false; refill(true); if (!locked) { freeLook = true; if (net.remote) notice('화면을 클릭하면 마우스로 둘러볼 수 있어요'); } },
   profile(m) { prof = m; mine = m; save('profile', JSON.stringify(m)); if (room === 'lobby') me.w = m.load[0]; text('iron', '철 ' + m.iron.toLocaleString()); slotKey = ''; if (shopOpen && panel === 'shop') drawShop(); },
   nade(m) { ammo[m.w] = m.n; nadeUntil = m.left > 0 ? now() + m.left : 0; slotKey = ''; },
   notice(m) { notice(m.m); },
@@ -466,13 +466,18 @@ function drawParty() {
 $('pleave').onclick = () => send({ t: 'pleave' });
 
 // ---------- 입력 ----------
+const ARROW = { ArrowUp: 'KeyW', ArrowDown: 'KeyS', ArrowLeft: 'KeyA', ArrowRight: 'KeyD' };
 const typing = () => !$('say').hidden;
 const active = () => locked || freeLook;
+// 마우스를 붙잡지 못해도 키보드로는 바로 움직일 수 있다. 그때는 누른 채 끌어서 둘러본다
+let lockFails = 0;
 async function lock() {
-  audioOn();
-  try { await $('view').requestPointerLock(); }
-  // 마우스 잠금이 막힌 환경에서는 드래그로 시점을 돌린다
-  catch (e) { if (e.name !== 'SecurityError' && document.hasFocus()) { setTimeout(() => { if (!locked) { freeLook = true; $('pause').hidden = true; } }, 1300); } }
+  audioOn(); if (locked) return; freeLook = true; $('pause').hidden = true; if (lockFails >= 4) return;
+  try { await $('view').requestPointerLock(); } catch { /* 아래에서 다시 확인 */ }
+  setTimeout(() => {
+    if (locked) { lockFails = 0; return; }
+    if (joined && freeLook) { lockFails++; notice(lockFails < 4 ? '화면을 클릭하면 마우스로 둘러볼 수 있어요' : '마우스를 누른 채 끌어서 둘러보세요'); }
+  }, 400);
 }
 function release() { for (const k in keys) keys[k] = false; mouseL = mouseR = fired = false; }
 document.addEventListener('pointerlockchange', () => {
@@ -481,7 +486,7 @@ document.addEventListener('pointerlockchange', () => {
 });
 $('resume').onclick = lock;
 $('leave').onclick = () => { send({ t: 'leave' }); lock(); };
-$('view').addEventListener('click', () => { if (joined && !locked && !freeLook && !shopOpen) lock(); });
+$('view').addEventListener('click', () => { if (joined && !locked && !shopOpen) lock(); });
 addEventListener('mousemove', e => {
   if (!joined || !active() || (freeLook && !e.buttons)) return;
   const k = .0022 * sens * (cam.fov / 75); me.yaw = wrap(me.yaw - e.movementX * k); me.pitch = clamp(me.pitch - e.movementY * k, -1.55, 1.55);
@@ -502,8 +507,8 @@ addEventListener('keydown', e => {
   if (shopOpen) { if (opening) return; if (['Escape', panel === 'party' ? 'KeyP' : 'KeyB', 'KeyE'].includes(e.code)) { e.preventDefault(); closeShop(true); } return; }
   if (e.code === 'Escape' && freeLook) { freeLook = false; release(); $('pause').hidden = false; return; }
   if (!active()) return;
-  if (['Tab', 'Space', 'Enter'].includes(e.code) || e.code.startsWith('Key') && !e.ctrlKey) e.preventDefault();
-  keys[e.code] = true;
+  if (['Tab', 'Space', 'Enter'].includes(e.code) || ARROW[e.code] || e.code.startsWith('Key') && !e.ctrlKey) e.preventDefault();
+  keys[ARROW[e.code] ?? e.code] = true;
   if (e.repeat) return;
   if (e.code === 'KeyC') me.wantSlide = .4;
   if (e.code === 'KeyR') reload(); else if (e.code === 'KeyP') openParty(); else if (e.code.startsWith('Digit')) setWeapon(slots()[+e.code[5] - 1]);
@@ -511,7 +516,7 @@ addEventListener('keydown', e => {
   else if (e.code === 'Tab' && !ended) { $('board').hidden = false; drawBoard('점수판'); }
   else if (e.code === 'Enter') { release(); $('say').hidden = false; $('say').focus(); }
 });
-addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Tab' && !ended) $('board').hidden = true; });
+addEventListener('keyup', e => { keys[ARROW[e.code] ?? e.code] = false; if (e.code === 'Tab' && !ended) $('board').hidden = true; });
 
 let color = clamp(+store('color', Math.floor(Math.random() * 6)) || 0, 0, 5); $('nick').value = store('nick', '');
 COLORS.forEach((c, i) => {

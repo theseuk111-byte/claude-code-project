@@ -4,7 +4,7 @@
 // 같은 소식이 여러 길로 와도 번호(n)를 보고 한 번만 받는다.
 const OPT = { peer: {}, brokers: ['wss://public:public@public.cloud.shiftr.io', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'], ...window.ZANRYU_NET };
 {
-  const SLOTS = 4, TAG = 'zanryu6-', rid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
+  const SLOTS = 4, TAG = 'zanryu7-', rid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
 
   // hall: 모두가 모이는 로비. 중계 서버만 쓰고, 사람이 많아도 되게 천천히 알린다
   async function join(name, hall) {

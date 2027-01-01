@@ -17,7 +17,8 @@ export const WEAPONS = [
   G({ name: '레이저 소총', model: 'laser', cls: '소총', price: 4000, dmg: 42, rate: .12, mag: 40, reload: 1.5, spread: .001, auto: true, kick: .002, desc: '퍼지지 않는 최고급 무기' }),
   G({ name: '마체테', kind: 'melee', model: 'machete', price: 400, dmg: 75, rate: .5, range: 2.7, desc: '더 길고 더 아픈 칼' }),
   G({ name: '카타나', kind: 'melee', model: 'katana', cls: '반사 스킬', skill: 'parry', price: 1200, dmg: 100, rate: .55, range: 3.2, desc: '한 번 베면 처치. 우클릭하면 1초 동안 총알 반사' }),
-  G({ name: '고폭 수류탄', kind: 'nade', model: 'bignade', price: 500, dmg: 160, rate: .8, mag: 3, reload: 40, range: 8, desc: '3개. 더 큰 폭발, 40초마다 충전' })
+  G({ name: '고폭 수류탄', kind: 'nade', model: 'bignade', price: 500, dmg: 160, rate: .8, mag: 3, reload: 40, range: 8, desc: '3개. 더 큰 폭발, 40초마다 충전' }),
+  G({ name: '무한한 검', kind: 'melee', model: 'infinity', cls: '보라 구슬', orb: 60, price: 3000, dmg: 100, rate: .5, range: 3.2, desc: '안대를 두른 검. 한 번 베면 처치. 벨 때 가끔 보라색 구슬이 날아가 60 피해' })
 ];
 // ---- 스킨: 역시 맨 끝에만 추가 ----
 const SKINS = [['sand', '모래 위장', 0], ['forest', '숲 위장', 0], ['snow', '눈 위장', 0], ['stripe', '파란 줄무늬', 0], ['diag', '주황 사선', 0], ['hex', '벌집', 1], ['check', '체크무늬', 1], ['city', '도시 위장', 1], ['bolt', '붉은 번개', 1], ['wave', '파도', 2], ['tiger', '호랑이', 2], ['grid', '네온 격자', 2], ['sakura', '벚꽃', 2], ['lava', '용암', 3], ['ice', '얼음 결정', 3], ['galaxy', '은하수', 3], ['gold', '순금', 4], ['rainbow', '무지개', 4],
@@ -36,6 +37,7 @@ const COUNTDOWN = 5, JOIN_COUNTDOWN = 3, MATCH_TIME = 300, END_TIME = 9, RESPAWN
 const READY_TIME = 3, ROUND_TIME = 90, ROUND_GAP = 3.5, ROUNDS = 5, FFA_KILLS = 20, TEAM_KILLS = 40, FFA_SIZE = 4, TEAM_SIZE = 3;
 export const MAX_HUMANS = 8;
 const PARTY_MAX = 4, INVITE_TIME = 30, REWIND = .8;
+const ORB_CHANCE = .3, ORB_SPEED = 16, ORB_LIFE = 1.8, ORB_SIZE = .45;  // 무한한 검의 보라 구슬: 나올 확률, 속도(초당 m), 날아가는 시간, 크기
 const PARRY_TIME = 1, PARRY_COOL = 5;  // 카타나 반사: 지속 시간, 다시 쓰기까지 (초)
 // 철 보상과 봇 능력: [쉬움, 보통, 어려움], 보상의 마지막은 실제 플레이어 상대
 const IRON_KILL = [10, 20, 30, 40], IRON_ROUND = [25, 50, 80, 80], IRON_WIN = [75, 150, 250, 250];
@@ -309,16 +311,29 @@ export class Game {
       const p = v.at(at), c = sub(V(p.x, Math.max(p.y + .3, Math.min(p.y + (v.low ? 1.2 : 1.7), o.y)), p.z), o), l = len(c);
       if (l < bd && (l < .6 || (c.x * d.x + c.y * d.y + c.z * d.z) / l > .72) && r.map.sees(o, add(o, c))) { best = v; bd = l; }
     }
-    if (best) this.hurt(e, best, w.dmg, false, e.w, now);
-  }
+    if (w.orb && rnd() < ORB_CHANCE) { const p = add(o, mul(d, .6)), q = r.map.inside(p.x, p.y, p.z, .1) ? copy(e.eye) : p; r.nades.push({ id: this.nextId++, orb: w.orb, w: e.w, by: e, p: q, v: mul(d, ORB_SPEED), at: now + ORB_LIFE }); this.cast(r, { t: 'orb', p: arr(q, 2) }); }
+    if (best) this.hurt(e, best, w.dmg, false, e.w, now);  }
   throwNade(e, d, now) {
     const w = W[e.w]; this.cool(e, w, now); e.ammo[e.w]--; if (e.nadeAt[e.w] <= 0) e.nadeAt[e.w] = now + w.reload; this.sendNades(e);
     let p = add(e.eye, mul(d, .3)); if (e.room.map.inside(p.x, p.y, p.z, .1)) p = e.eye;
     e.room.nades.push({ id: this.nextId++, w: e.w, by: e, p, v: add(mul(d, 17), V(0, 3, 0)), at: now + 2 }); this.cast(e.room, { t: 'shot', id: e.id, w: e.w, o: arr(p, 2), e: [] });
   }
+  // 보라 구슬: 곧게 날아가다 처음 닿은 상대를 때리고 터진다. 카타나로 반사하면 주인이 바뀌어 되돌아간다
+  tickOrb(r, n, now, dt) {
+    const h = dt / 4, pop = () => { drop(r.nades, n); this.cast(r, { t: 'pop', p: arr(n.p, 2) }); };
+    for (let s = 0; s < 4; s++) {
+      n.p = add(n.p, mul(n.v, h)); if (now >= n.at || n.p.y < .05 || r.map.inside(n.p.x, n.p.y, n.p.z, .1)) return pop();
+      for (const t of r.ents) {
+        if (!foe(r, n.by, t)) continue;
+        const c = V(t.p.x, Math.max(t.p.y + .3, Math.min(t.p.y + (t.low ? 1.1 : 1.6), n.p.y)), t.p.z); if (len(sub(c, n.p)) > ORB_SIZE + .4) continue;
+        if (this.parrying(t, now)) { this.cast(r, { t: 'deflect', id: t.id, to: arr(add(n.by.p, V(0, 1.1, 0)), 1), w: n.w, at: [arr(n.p, 1)] }); const a = sub(add(n.by.p, V(0, 1.1, 0)), n.p); n.v = mul(a, ORB_SPEED / Math.max(.1, len(a))); n.by = t; n.at = now + ORB_LIFE; return; }
+        pop(); this.hurt(n.by, t, n.orb, false, n.w, now); return;
+      }
+    }
+  }
   tickNades(r, now, dt) {
     for (const n of [...r.nades]) {
-      const m = r.map, h = dt / 4, { p, v } = n;
+      if (n.orb) { this.tickOrb(r, n, now, dt); if (r.state !== 'play') return; continue; }      const m = r.map, h = dt / 4, { p, v } = n;
       for (let s = 0; s < 4; s++) {
         v.y -= 16 * h;
         if (m.inside(p.x + v.x * h, p.y, p.z, .1)) v.x *= -.45; else p.x += v.x * h;
@@ -389,7 +404,7 @@ export class Game {
       if (r.dirty) this.sendRoster(r);
       const ps = r.ents.map(e => [e.id, ...arr(e.p, 2), R(e.yaw, 2), R(e.pitch, 2), e.w, e.hp, e.alive ? 1 : 0, now < e.protectUntil ? 1 : 0, e.low ? 1 : 0]);
       if (r.lobby) this.cast(r, { t: 'snap', now: R(now), ps, pads: this.pads.map(p => [p.n, p.mode.min, p.goAt < 0 ? -1 : R(Math.max(0, p.goAt - now), 1), p.room ? p.room.state : 'idle', p.room ? p.room.humans : 0]) });
-      else this.cast(r, { t: 'snap', now: R(now), ps, left: R(Math.max(0, (r.duel && r.state === 'play' ? r.phaseEnd : r.endAt) - now), 1), state: r.state, phase: r.phase, round: r.round, score: [...r.score], packs: r.packAt.map(a => now >= a ? 1 : 0), nades: r.nades.map(n => [n.id, ...arr(n.p, 2)]) });
+      else this.cast(r, { t: 'snap', now: R(now), ps, left: R(Math.max(0, (r.duel && r.state === 'play' ? r.phaseEnd : r.endAt) - now), 1), state: r.state, phase: r.phase, round: r.round, score: [...r.score], packs: r.packAt.map(a => now >= a ? 1 : 0), nades: r.nades.map(n => [n.id, ...arr(n.p, 2), n.orb ? 1 : 0]) });
     }
   }
   sendRoster(r) { r.dirty = false; this.cast(r, { t: 'roster', ps: r.ents.map(e => ({ id: e.id, name: e.name, color: e.color, team: e.team, k: e.k, d: e.d, rw: e.rw, bot: e.bot, skin: e.prof ? Object.fromEntries(e.prof.skin.map((s, i) => [i, s]).filter(([, s]) => s >= 0)) : {}, party: e.party ? e.party[0].id : 0 })) }); }

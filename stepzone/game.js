@@ -186,6 +186,12 @@ const on = {
     if (m.k === me.id || m.v === me.id) d.className = 'me'; $('feed').append(d); while ($('feed').childElementCount > 5) $('feed').firstChild.remove(); setTimeout(() => d.remove(), 6000);
     if (m.v === me.id) { me.alive = false; me.self = m.k === me.id; respawnAt = now() + m.wait; me.killer = nameOf(m.k); }
   },
+  orb(m) { const v = 1 / (1 + new THREE.Vector3(...m.p).distanceTo(me.pos) * .08); tone(160, .45, .35 * v, 'sine', 620); tone(320, .35, .18 * v, 'triangle', 90); },
+  pop(m) {
+    const p = new THREE.Vector3(...m.p), v = 1 / (1 + p.distanceTo(me.pos) * .08); tone(420, .35, .4 * v, 'sine', 60); burst(.35 * v, .3, 1400);
+    for (const [c, g, l] of [['#7a1cc0', 1.3, .3], ['#54108e', 1.9, .42]]) { const s = new THREE.Mesh(orbGeo, new THREE.MeshBasicMaterial({ color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); s.position.copy(p); scene.add(s); fx.push({ m: s, life: l, max: l, grow: g }); }
+    for (let i = 0; i < 14; i++) { const q = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: i % 2 ? '#d9b0ff' : '#8a3dff', transparent: true })); q.position.copy(p); scene.add(q); fx.push({ m: q, life: .5, max: .5, v: new THREE.Vector3((Math.random() - .5) * 9, Math.random() * 6, (Math.random() - .5) * 9) }); }
+  },
   boom(m) {
     const p = new THREE.Vector3(...m.p), d = p.distanceTo(me.pos), v = 1 / (1 + d * .06); burst(v, .7, 2200); tone(90, .5, .7 * v, 'triangle', 28); flashLight.position.copy(p); flashLight.intensity = 160;
     const s = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: '#ffb04a', transparent: true })); s.position.copy(p); scene.add(s); fx.push({ m: s, life: .3, max: .3, grow: m.r * .55 });
@@ -304,9 +310,14 @@ function physics(dt) {
 // ---------- 내 무기 ----------
 const guns = {};
 const gunOf = w => { const k = w + '|' + (skinKey(w) ?? ''); if (!guns[k]) { guns[k] = buildGun(WEAPONS[w].model, skinKey(w)); guns[k].scale.setScalar(WEAPONS[w].kind === 'nade' ? .8 : .82); gunScene.add(guns[k]); } return guns[k]; };
-const nadeMesh = new Map();
+const nadeMesh = new Map(), orbGeo = new THREE.SphereGeometry(1, 24, 16);
+// 보라 구슬: 밝은 속, 보랏빛 겉, 도는 고리
+function buildOrb() {
+  const g = new THREE.Group(), add = (geo, color, opacity, s) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: opacity === 1, blending: opacity === 1 ? THREE.NormalBlending : THREE.AdditiveBlending, side: THREE.DoubleSide })); m.scale.setScalar(s); g.add(m); return m; };
+  add(orbGeo, '#7a12a6', 1, .27); add(orbGeo, '#5c0f9a', .3, .37); add(orbGeo, '#4a0c86', .25, .48); add(ringGeo, '#7a45e0', .5, .5).rotation.x = 1.2; add(ringGeo, '#6a35d8', .4, .42).rotation.y = 1.1; return g;
+}
 function moveNades(dt) {
-  const seen = new Set(); for (const [id, x, y, z] of snap?.nades ?? []) { seen.add(id); let n = nadeMesh.get(id); if (!n) { n = buildGun('nade'); n.scale.setScalar(1.6); n.position.set(x, y, z); scene.add(n); nadeMesh.set(id, n); } n.position.lerp(new THREE.Vector3(x, y, z), 1 - Math.exp(-dt * 25)); n.rotation.x += dt * 8; }
+  const seen = new Set(); for (const [id, x, y, z, orb] of snap?.nades ?? []) { seen.add(id); let n = nadeMesh.get(id); if (!n) { n = orb ? buildOrb() : buildGun('nade'); if (!orb) n.scale.setScalar(1.6); n.position.set(x, y, z); scene.add(n); nadeMesh.set(id, n); } n.position.lerp(new THREE.Vector3(x, y, z), 1 - Math.exp(-dt * 25)); n.rotation.x += dt * 8; }
   for (const [id, n] of nadeMesh) if (!seen.has(id)) { scene.remove(n); nadeMesh.delete(id); }
 }
 const muzzle = new THREE.Mesh(new THREE.OctahedronGeometry(.05), new THREE.MeshBasicMaterial({ color: '#ffd98a' })); gunScene.add(muzzle); let muzzleT = 0, swap = 0;

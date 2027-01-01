@@ -7,9 +7,9 @@ const M = {
   steel: mat('#8f989c', .32, .85), dark: mat('#3b4246', .4, .7), black: mat('#24292c', .5, .45), poly: mat('#343a3d', .72, .08), rubber: mat('#1d2022', .9, 0),
   wood: mat('#83451f', .48, .05), brass: mat('#d9a441', .28, .9), chrome: mat('#dce4e8', .16, .95), tan: mat('#b99763', .62, .1), olive: mat('#5d6f45', .62, .1),
   slate: mat('#566572', .45, .35), white: mat('#e6ebea', .35, .15), red: mat('#b3242f', .5, .1), yellow: mat('#e3a321', .45, .3), blade: mat('#c9d3d8', .2, .9),
-  glass: mat('#1d4a66', .05, .9), glow: new THREE.MeshBasicMaterial({ color: '#4ff0e0' }), hell: new THREE.MeshBasicMaterial({ color: '#ff2a1e' }), dot: new THREE.MeshBasicMaterial({ color: '#ff3b30' })
+  glass: mat('#1d4a66', .05, .9), glow: new THREE.MeshBasicMaterial({ color: '#4ff0e0' }), hell: new THREE.MeshBasicMaterial({ color: '#ff2a1e' }), violet: new THREE.MeshBasicMaterial({ color: '#a24dff' }), sky: new THREE.MeshBasicMaterial({ color: '#58d2ff' }), dot: new THREE.MeshBasicMaterial({ color: '#ff3b30' })
 };
-M.glow.userData.shared = M.hell.userData.shared = M.dot.userData.shared = true;
+M.glow.userData.shared = M.hell.userData.shared = M.violet.userData.shared = M.sky.userData.shared = M.dot.userData.shared = true;
 
 const geoCache = {};
 function shapeGeo(pts, width, bevel, holes) {
@@ -110,6 +110,16 @@ export function buildGun(model, skin) {
     case 'knife':
       extP([[.05, -.014], [.17, -.015], [.225, -.004], [.262, .018], [.2, .019], [.05, .017]], .0062, M.blade, { bevel: .0026 }); box(.09, .003, .0068, .12, .008, M.dark); for (let i = 0; i < 5; i++) box(.004, .006, .0065, .064 + i * .009, .017, M.dark); ext([[.036, -.03], [.052, -.028], [.052, .026], [.036, .028]], .018, M.steel);
       ext([[-.085, -.016], [-.05, -.02], [-.02, -.014], [.01, -.02], [.038, -.016], [.038, .017], [-.02, .02], [-.085, .016]], .026, M.rubber, { bevel: .008 }); for (let i = 0; i < 5; i++) box(.004, .036, .0275, -.066 + i * .02, 0, M.black); ext([[-.1, -.015], [-.082, -.019], [-.082, .019], [-.1, .015]], .024, M.steel); tip = -.26; break;
+    case 'infinity': { // 무한한 검: 은빛 곧은 칼날에 보랏빛 줄, 안대로 눈을 가린 코등이
+      extP([[.03, -.021], [.62, -.017], [.74, .002], [.62, .021], [.03, .025]], .0078, M.chrome, { bevel: .0034 }); ext([[.05, -.002], [.6, -.001], [.66, .002], [.6, .005], [.05, .006]], .0092, M.violet, { bevel: .001 });
+      for (const f of [.1, .145, .19]) ext([[f, -.029], [f + .022, -.029], [f + .05, .033], [f + .028, .033]], .0125, M.rubber, { bevel: .003 });  // 칼날에 감은 천
+      ext([[-.02, -.05], [.012, -.056], [.032, -.03], [.032, .034], [.012, .06], [-.02, .054]], .02, M.white, { bevel: .006 });
+      side(.033, .026, .002, .002, M.white); side(.0205, .029, .002, -.006, M.sky); side(.009, .031, .002, -.008, M.black);
+      ext([[-.052, -.032], [.046, -.027], [.046, .024], [-.052, .03]], .04, M.rubber, { bevel: .006 }); for (const y of [-.016, -.003, .01]) box(.094, .0022, .041, -.003, y, M.dark);  // 안대
+      ext([[-.045, .031], [-.1, .05], [-.16, .038], [-.235, .068], [-.228, .044], [-.16, .016], [-.1, .028], [-.045, .01]], .005, M.rubber, { x: .014, bevel: .0015 }); ext([[-.045, .024], [-.09, .066], [-.14, .066], [-.19, .1], [-.186, .078], [-.14, .046], [-.09, .046], [-.045, .004]], .005, M.rubber, { x: -.014, bevel: .0015 });
+      side(.014, .04, -.046, .016, M.rubber);
+      ext([[-.22, -.016], [-.1, -.014], [-.018, -.016], [-.018, .017], [-.1, .015], [-.22, .015]], .024, M.dark, { bevel: .008 }); for (let i = 0; i < 7; i++) box(.005, .035, .0255, -.2 + i * .025, 0, M.violet);
+      ext([[-.245, 0], [-.23, -.021], [-.215, -.018], [-.215, .018], [-.23, .021]], .026, M.white, { bevel: .005 }); tip = -.74; break; }
     case 'demon': { // 마왕의 검: 가시 돋은 검은 칼날, 뿔 달린 코등이, 붉은 눈
       const c = f => f * f * .1, dn = [], up = []; for (let i = 0; i <= 14; i++) { const f = .02 + i * .05; dn.push([f, c(f) - .019 - (i > 10 ? 0 : .004 * Math.sin(i * 1.1))]); }
       for (let i = 0; i < 13; i++) { const f = .03 + i * .052; up.push([f, c(f) + .017]); if (i & 1 && i < 12) up.push([f + .006, c(f) + .045 - i * .0012], [f + .03, c(f) + .019]); } up.push([.775, .088]);

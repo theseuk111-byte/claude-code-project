@@ -1,5 +1,5 @@
 // 인터넷이 되면 항상 최신 파일을 받고, 안 되면 저장해 둔 파일로 실행한다
-const C = 'asra-2', F = ['./', 'lib/three.min.js', 'lib/mqtt.min.js', 'js/net.js', 'js/world.js', 'js/forge.js', 'js/actors.js', 'js/game.js', 'manifest.webmanifest', 'icon-192.png'];
+const C = 'asra-3', F = ['./', 'lib/three.min.js', 'lib/mqtt.min.js', 'js/net.js', 'js/world.js', 'js/forge.js', 'js/actors.js', 'js/game.js', 'manifest.webmanifest', 'icon-192.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(F))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('asra-') && n !== C).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

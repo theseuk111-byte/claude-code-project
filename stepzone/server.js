@@ -18,8 +18,11 @@ export const WEAPONS = [
   G({ name: '마체테', kind: 'melee', model: 'machete', price: 400, dmg: 75, rate: .5, range: 2.7, desc: '더 길고 더 아픈 칼' }),
   G({ name: '카타나', kind: 'melee', model: 'katana', cls: '반사 스킬', skill: 'parry', price: 1200, dmg: 100, rate: .55, range: 3.2, desc: '한 번 베면 처치. 우클릭하면 1초 동안 총알 반사' }),
   G({ name: '고폭 수류탄', kind: 'nade', model: 'bignade', price: 500, dmg: 160, rate: .8, mag: 3, reload: 40, range: 8, desc: '3개. 더 큰 폭발, 40초마다 충전' }),
-  G({ name: '무한한 검', kind: 'melee', model: 'infinity', cls: '거대 구슬 스킬', skill: 'blast', orb: 60, blast: 100, price: 3000, dmg: 100, rate: .5, range: 3.2, desc: '안대를 두른 검. 한 번 베면 처치. 우클릭하면 5초마다 엄청 큰 보라색 구슬이 날아가 100 피해. 벨 때 가끔 작은 구슬도 발사' })
+  G({ name: '무한한 검', kind: 'melee', model: 'infinity', cls: '거대 구슬 스킬', skill: 'blast', orb: 60, blast: 100, price: 3000, dmg: 100, rate: .5, range: 3.2, desc: '안대를 두른 검. 한 번 베면 처치. 우클릭하면 5초마다 엄청 큰 보라색 구슬이 날아가 100 피해. 벨 때 가끔 작은 구슬도 발사' }),
+  // only: 이 닉네임만 쓸 수 있다. 장착하면 변신해서 체력이 hp가 되고, 총을 못 쓰는 대신 한 번 맞은 총에 적응한다
+  G({ name: '마허라의 손', kind: 'melee', model: 'mahora', cls: '세계참 스킬', skill: 'world', only: '마허라', hp: 150, price: 5000, dmg: 100, rate: .5, range: 3.2, desc: '닉네임 마허라 전용. 변신해서 체력 150, 한 번 맞은 총에는 적응. 대신 총을 못 쓴다. 우클릭: 15초마다 맵을 가르는 세계참' })
 ];
+const form = e => !e.bot && W[e.prof.load[2]].only ? W[e.prof.load[2]] : null, maxHp = e => form(e)?.hp ?? 100, home = e => e.prof.load[form(e) ? 2 : 0], allowed = (e, w) => !W[w].only || W[w].only === e.name;
 // ---- 스킨: 역시 맨 끝에만 추가 ----
 const SKINS = [['sand', '모래 위장', 0], ['forest', '숲 위장', 0], ['snow', '눈 위장', 0], ['stripe', '파란 줄무늬', 0], ['diag', '주황 사선', 0], ['hex', '벌집', 1], ['check', '체크무늬', 1], ['city', '도시 위장', 1], ['bolt', '붉은 번개', 1], ['wave', '파도', 2], ['tiger', '호랑이', 2], ['grid', '네온 격자', 2], ['sakura', '벚꽃', 2], ['lava', '용암', 3], ['ice', '얼음 결정', 3], ['galaxy', '은하수', 3], ['gold', '순금', 4], ['rainbow', '무지개', 4],
   // 네 번째 값이 있으면 그 무기에만 입힐 수 있고 모양까지 바뀐다 (1 = 기본 칼)
@@ -39,6 +42,7 @@ export const MAX_HUMANS = 8;
 const PARTY_MAX = 4, INVITE_TIME = 30, REWIND = .8;
 const ORB_CHANCE = .3, ORB_SPEED = 16, ORB_LIFE = 1.8, ORB_SIZE = .45;  // 무한한 검의 보라 구슬: 나올 확률, 속도(초당 m), 날아가는 시간, 크기
 const BLAST_SPEED = 13, BLAST_LIFE = 2.8, BLAST_SIZE = 2;  // 무한한 검의 스킬: 엄청 큰 구슬
+const CUT_COOL = 15, CUT_WAIT = .45, CUT_SPEED = 40, CUT_WIDE = 1.1, CUT_RANGE = 90;  // 세계참: 다시 쓰기까지, 날아가기 전 뜸, 속도, 좌우 폭, 거리
 const PARRY_TIME = 1, PARRY_COOL = 5;  // 카타나 반사: 지속 시간, 다시 쓰기까지 (초)
 // 철 보상과 봇 능력: [쉬움, 보통, 어려움], 보상의 마지막은 실제 플레이어 상대
 const IRON_KILL = [10, 20, 30, 40], IRON_ROUND = [25, 50, 80, 80], IRON_WIN = [75, 150, 250, 250];
@@ -120,7 +124,7 @@ class Arena {
 
 // ---------- 사람과 봇 ----------
 class Ent {
-  constructor(o) { Object.assign(this, { id: 0, color: 0, w: 0, hp: 100, team: -1, k: 0, d: 0, rw: 0, epoch: 0, skill: 1, name: '', c: null, room: null, prof: null, low: false, party: null, inviter: null, inviteUntil: 0, p: V(0, 0, 0), yaw: 0, pitch: 0, alive: true, respawnAt: 0, protectUntil: 0, reloadUntil: -1, nextFire: 0, parryUntil: 0, parryAt: 0, budget: 5, lastMove: 0, ammo: W.map(w => w.mag), nadeAt: W.map(() => 0), hist: [], target: null, seenAt: 0, thinkAt: 0, burstAt: 0, strafe: 0, strafeAt: 0, path: null, pi: 0, hurtBy: -1, hurtAt: -9 }, o); }
+  constructor(o) { Object.assign(this, { id: 0, color: 0, w: 0, hp: 100, team: -1, k: 0, d: 0, rw: 0, epoch: 0, skill: 1, name: '', c: null, room: null, prof: null, low: false, party: null, inviter: null, inviteUntil: 0, p: V(0, 0, 0), yaw: 0, pitch: 0, alive: true, respawnAt: 0, protectUntil: 0, reloadUntil: -1, nextFire: 0, parryUntil: 0, parryAt: 0, budget: 5, lastMove: 0, ammo: W.map(w => w.mag), nadeAt: W.map(() => 0), hist: [], target: null, seenAt: 0, thinkAt: 0, burstAt: 0, strafe: 0, strafeAt: 0, path: null, pi: 0, hurtBy: -1, hurtAt: -9, adapt: new Set() }, o); }
   get bot() { return !this.c; }
   get eye() { return V(this.p.x, this.p.y + (this.low ? 1.12 : 1.62), this.p.z); }
   at(t) {
@@ -130,7 +134,7 @@ class Ent {
   }
 }
 class Room {
-  constructor(mode, mapName, map) { Object.assign(this, { mode, mapName, map, ents: [], nades: [], state: 'idle', phase: '', endAt: 0, phaseEnd: 0, round: 0, score: [0, 0], packAt: map.packs.map(() => 0), dirty: true }); }
+  constructor(mode, mapName, map) { Object.assign(this, { mode, mapName, map, ents: [], nades: [], cuts: [], state: 'idle', phase: '', endAt: 0, phaseEnd: 0, round: 0, score: [0, 0], packAt: map.packs.map(() => 0), dirty: true }); }
   get team() { return this.mode.kind === 'team'; }
   get lobby() { return this.mode.kind === 'lobby'; }
   get duel() { return this.mode.kind === 'duel'; }
@@ -162,14 +166,14 @@ export class Game {
     if (m.t === 'join') {
       if (e) return;
       const name = String(m.name ?? '').replace(/[\p{C}]/gu, '').trim().slice(0, 12), n = new Ent({ id: this.nextId++, c, color: Math.abs(Math.trunc(num(m.color))) % 6, prof: cleanProfile(m.prof) });
-      n.name = name || '플레이어' + n.id; c.ent = n; this.send(n, { t: 'welcome', id: n.id }); this.sendProfile(n); this.move(n, this.lobby); return;
+      n.name = name || '플레이어' + n.id; if (!allowed(n, n.prof.load[2])) n.prof.load[2] = 1; c.ent = n; this.send(n, { t: 'welcome', id: n.id }); this.sendProfile(n); this.move(n, this.lobby); return;
     }
     if (!e) return;
     switch (m.t) {
       case 's': return this.state(e, m, now);
       case 'f': return this.fire(e, m, now);
       case 'r': return this.startReload(e, now);
-      case 'k': return W[e.w].skill === 'blast' ? this.blast(e, now) : this.parry(e, now);
+      case 'k': return W[e.w].skill === 'world' ? this.worldCut(e, now) : W[e.w].skill === 'blast' ? this.blast(e, now) : this.parry(e, now);
       case 'buy': return this.buy(e, m.w);
       case 'equip': return this.equip(e, m.w);
       case 'case': return this.openCase(e, m.c);
@@ -184,8 +188,8 @@ export class Game {
   }
 
   // ---------- 상점, 스킨, 케이스 ----------
-  buy(e, w) { const p = e.prof; if (!e.room.lobby || !W[w] || p.owned.includes(w) || p.iron < W[w].price) return; p.iron -= W[w].price; p.owned.push(w); this.equip(e, w); this.send(e, { t: 'bought', w }); }
-  equip(e, w) { const p = e.prof; if (!e.room.lobby || !W[w] || !p.owned.includes(w)) return; p.load[{ gun: 0, melee: 2, nade: 3 }[W[w].kind]] = w; e.w = p.load[0]; this.sendProfile(e); }
+  buy(e, w) { const p = e.prof; if (!e.room.lobby || !W[w] || p.owned.includes(w) || p.iron < W[w].price || !allowed(e, w)) return; p.iron -= W[w].price; p.owned.push(w); this.equip(e, w); this.send(e, { t: 'bought', w }); }
+  equip(e, w) { const p = e.prof; if (!e.room.lobby || !W[w] || !p.owned.includes(w) || !allowed(e, w)) return; p.load[{ gun: 0, melee: 2, nade: 3 }[W[w].kind]] = w; e.w = home(e); e.hp = maxHp(e); e.room.dirty = true; this.sendProfile(e); }
   openCase(e, c) {
     const k = CASES[c], p = e.prof; if (!e.room.lobby || !k || p.iron < k.price) return;
     let roll = pick(100), rare = 0; while (rare < 4 && roll >= k.odds[rare]) roll -= k.odds[rare++];
@@ -225,7 +229,7 @@ export class Game {
   state(e, m, now) {
     if (!e.alive || m.e !== e.epoch) return;
     const p = vec(m.p); e.budget = Math.min(e.budget + (now - e.lastMove) * 13, 8); e.lastMove = now; e.yaw = num(m.y); e.pitch = num(m.i); e.low = m.c === 1;
-    if (m.w !== e.w && m.w >= 0 && e.prof.load.includes(m.w)) { e.w = m.w; e.reloadUntil = -1; e.nextFire = Math.max(e.nextFire, now + .25); }
+    if (m.w !== e.w && m.w >= 0 && e.prof.load.includes(m.w) && !(form(e) && W[m.w].kind === 'gun')) { e.w = m.w; e.reloadUntil = -1; e.nextFire = Math.max(e.nextFire, now + .25); }
     if (e.room.duel && e.room.phase === 'ready') return;  // 라운드 시작 전에는 제자리
     const dist = Math.hypot(p.x - e.p.x, p.z - e.p.z), map = e.room.map;
     if (dist > e.budget || Math.abs(p.x) > map.hx || Math.abs(p.z) > map.hz || p.y < -1 || p.y > 12) { e.epoch++; this.send(e, { t: 'tp', p: arr(e.p), e: e.epoch }); return; }
@@ -249,8 +253,8 @@ export class Game {
       let near = 40; for (const o of r.ents) { const d = len(sub(o.p, s)); if (o !== e && o.alive && (!r.team || o.team !== e.team || d < 2)) near = Math.min(near, d); }
       const sc = near + rnd() * 12; if (sc > bs) { bs = sc; best = s; }
     }
-    Object.assign(e, { p: copy(best), yaw: r.lobby ? 0 : Math.atan2(best.x, best.z), pitch: 0, hp: 100, alive: true, epoch: e.epoch + 1, protectUntil: r.duel ? 0 : now + PROTECT, reloadUntil: -1, nextFire: 0, parryUntil: 0, parryAt: 0, budget: 5, lastMove: now, target: null, path: null, hurtBy: -1, hurtAt: -9, hist: [], low: false });
-    if (!e.bot) e.w = e.prof.load[0];
+    Object.assign(e, { p: copy(best), yaw: r.lobby ? 0 : Math.atan2(best.x, best.z), pitch: 0, hp: maxHp(e), adapt: new Set(), alive: true, epoch: e.epoch + 1, protectUntil: r.duel ? 0 : now + PROTECT, reloadUntil: -1, nextFire: 0, parryUntil: 0, parryAt: 0, budget: 5, lastMove: now, target: null, path: null, hurtBy: -1, hurtAt: -9, hist: [], low: false });
+    if (!e.bot) e.w = home(e); else if (e.gun !== undefined) e.w = e.gun;
     // 수류탄은 죽어도 바로 채워지지 않고 충전 시간을 이어 간다. 1대1은 라운드마다 새로 받는다
     W.forEach((w, i) => { if (w.kind !== 'nade' || r.duel) { e.ammo[i] = w.mag; e.nadeAt[i] = 0; } }); this.sendNades(e);
   }
@@ -276,12 +280,12 @@ export class Game {
   }
 
   // ---------- 라운드 (1대1) ----------
-  startRound(r, now) { r.round++; r.phase = 'ready'; r.phaseEnd = now + READY_TIME; r.nades = []; r.dirty = true; for (const e of r.ents) this.spawn(e); }
+  startRound(r, now) { r.round++; r.phase = 'ready'; r.phaseEnd = now + READY_TIME; r.nades = []; r.cuts = []; r.dirty = true; for (const e of r.ents) this.spawn(e); }
   endRound(r, win, now) { r.phase = 'over'; r.phaseEnd = now + ROUND_GAP; r.dirty = true; if (win) { win.rw++; this.reward(win, IRON_ROUND[r.mode.skill], '라운드 승리'); } this.cast(r, { t: 'round', win: win ? win.id : -1, n: r.round }); }
   tickRound(r, now) {
     if (now < r.phaseEnd) return;
     if (r.phase === 'ready') { r.phase = 'fight'; r.phaseEnd = now + ROUND_TIME; }
-    else if (r.phase === 'fight') { const [a, b] = r.ents; this.endRound(r, a.hp === b.hp ? null : a.hp > b.hp ? a : b, now); }  // 시간이 다 되면 체력이 많은 쪽이 이긴다
+    else if (r.phase === 'fight') { const [a, b] = r.ents, x = a.hp / maxHp(a), y = b.hp / maxHp(b); this.endRound(r, x === y ? null : x > y ? a : b, now); }  // 시간이 다 되면 체력이 많은 쪽이 이긴다
     else if (r.round >= ROUNDS) this.end(r, now, null); else this.startRound(r, now);
   }
 
@@ -307,6 +311,24 @@ export class Game {
     const r = e.room, w = W[e.w]; if (!r.live || !e.alive || now < e.parryAt - .15) return; e.parryAt = now + PARRY_COOL; e.protectUntil = 0;
     const c = Math.cos(e.pitch), v = V(-Math.sin(e.yaw) * c * BLAST_SPEED, Math.sin(e.pitch) * BLAST_SPEED, -Math.cos(e.yaw) * c * BLAST_SPEED);
     r.nades.push({ id: this.nextId++, orb: w.blast, big: true, hits: new Set(), born: now, w: e.w, by: e, p: copy(e.eye), v, at: now + BLAST_LIFE }); this.cast(r, { t: 'blast', id: e.id, p: arr(e.eye, 2) });
+  }
+  // 마허라 스킬, 세계참: 잠깐 뜸을 들인 뒤 세로로 선 참격이 맵 끝까지 벽도 가르며 지나간다. 닿으면 즉사, 반사할 수 없다
+  worldCut(e, now) {
+    const r = e.room; if (!r.live || !e.alive || now < e.parryAt - .15) return; e.parryAt = now + CUT_COOL; e.protectUntil = 0;
+    r.cuts.push({ by: e, w: e.w, o: copy(e.p), x: -Math.sin(e.yaw), z: -Math.cos(e.yaw), at: now + CUT_WAIT, far: 0, hits: new Set() });
+    this.cast(r, { t: 'world', id: e.id, p: arr(e.p, 2), yaw: R(e.yaw, 3), wait: CUT_WAIT, speed: CUT_SPEED, cool: CUT_COOL });
+  }
+  tickCuts(r, now) {
+    for (const c of [...r.cuts]) {
+      if (now < c.at) { if (!c.by.alive) drop(r.cuts, c); continue; }
+      const from = c.far; c.far = (now - c.at) * CUT_SPEED;
+      for (const t of [...r.ents]) {
+        if (!foe(r, c.by, t) || c.hits.has(t)) continue; const dx = t.p.x - c.o.x, dz = t.p.z - c.o.z, f = dx * c.x + dz * c.z;
+        if (f < from - .6 || f > c.far + .6 || f < 0 || Math.abs(dx * c.z - dz * c.x) > CUT_WIDE) continue;
+        c.hits.add(t); this.hurt(c.by, t, t.hp, false, c.w, now); if (r.state !== 'play') return;
+      }
+      if (c.far > CUT_RANGE) drop(r.cuts, c);
+    }
   }
   parrying(e, now) { return e.alive && now < e.parryUntil && W[e.w].skill === 'parry'; }
   cool(e, w, now) { e.nextFire = Math.max(e.nextFire, now - .1) + w.rate; e.protectUntil = 0; }
@@ -377,16 +399,17 @@ export class Game {
     if (e.ammo[wi] <= 0) this.startReload(e, now);
   }
   hurt(by, v, dmg, head, w, now) {
-    const r = v.room; if (!r.live || now < v.protectUntil || !v.alive) return;
+    const r = v.room; if (!r.live || now < v.protectUntil || !v.alive) return; const learn = W[w].kind === 'gun' && form(v);
+    if (learn && v.adapt.has(w)) { this.send(by, { t: 'immune', w, name: v.name }); return; }  // 이미 적응한 총은 통하지 않는다
     v.hp -= dmg; v.hurtBy = by.id; v.hurtAt = now; const kill = v.hp <= 0, self = by === v;
-    if (!self) this.send(by, { t: 'hit', dmg, head, kill }); this.send(v, { t: 'hurt', dmg, p: arr(by.p, 1) }); if (!kill) return;
+    if (!self) this.send(by, { t: 'hit', dmg, head, kill }); this.send(v, { t: 'hurt', dmg, p: arr(by.p, 1) }); if (!kill) { if (learn) { v.adapt.add(w); this.cast(r, { t: 'adapt', id: v.id, w }); } return; }
     v.hp = 0; v.alive = false; v.d++; v.respawnAt = now + RESPAWN; r.dirty = true;
     if (!self) { by.k++; if (by.room === r) this.reward(by, IRON_KILL[v.bot ? v.skill : 3], head ? '헤드샷' : '처치'); if (r.team) r.score[by.team]++; }
     this.cast(r, { t: 'kill', k: by.id, v: v.id, w, h: head, wait: RESPAWN });
     if (r.duel) this.endRound(r, r.ents.find(e => e !== v), now); else if (!self && (r.team ? r.score[by.team] >= TEAM_KILLS : by.k >= FFA_KILLS)) this.end(r, now, null);
   }
   end(r, now, forced) {
-    r.state = 'end'; r.endAt = now + END_TIME; r.dirty = true; r.nades = []; let win;
+    r.state = 'end'; r.endAt = now + END_TIME; r.dirty = true; r.nades = []; r.cuts = []; let win;
     if (r.team) win = r.score[0] === r.score[1] ? -1 : r.score[0] > r.score[1] ? 0 : 1; else if (forced) win = forced.id;
     else { const s = e => r.duel ? e.rw : e.k, o = [...r.ents].sort((a, b) => s(b) - s(a)); win = o.length > 1 && s(o[0]) === s(o[1]) ? -1 : o[0].id; }
     for (const e of r.ents) if (win >= 0 && (r.team ? e.team === win : e.id === win)) this.reward(e, IRON_WIN[r.mode.skill], '경기 승리');
@@ -405,7 +428,7 @@ export class Game {
           if (!e.alive && !r.duel && now >= e.respawnAt) this.spawn(e); else if (e.alive && e.bot && r.live) this.think(e, now, dt);
           if (r.state !== 'play') break; if (e.alive) this.packs(r, e, now);
         }
-        if (r.state === 'play') this.tickNades(r, now, dt);
+        if (r.state === 'play') this.tickNades(r, now, dt); if (r.state === 'play') this.tickCuts(r, now);
         if (r.state === 'play' && !r.duel && now >= r.endAt) this.end(r, now, null);
       } else if (r.state === 'end' && now >= r.endAt) { for (const e of r.ents.filter(x => !x.bot)) this.move(e, this.lobby); continue; }
       for (const e of r.ents) { e.hist.push({ t: now, p: copy(e.p) }); if (e.hist.length > 30) e.hist.shift(); }
@@ -415,7 +438,7 @@ export class Game {
       else this.cast(r, { t: 'snap', now: R(now), ps, left: R(Math.max(0, (r.duel && r.state === 'play' ? r.phaseEnd : r.endAt) - now), 1), state: r.state, phase: r.phase, round: r.round, score: [...r.score], packs: r.packAt.map(a => now >= a ? 1 : 0), nades: r.nades.map(n => [n.id, ...arr(n.p, 2), n.big ? 2 : n.orb ? 1 : 0]) });
     }
   }
-  sendRoster(r) { r.dirty = false; this.cast(r, { t: 'roster', ps: r.ents.map(e => ({ id: e.id, name: e.name, color: e.color, team: e.team, k: e.k, d: e.d, rw: e.rw, bot: e.bot, skin: e.prof ? Object.fromEntries(e.prof.skin.map((s, i) => [i, s]).filter(([, s]) => s >= 0)) : {}, party: e.party ? e.party[0].id : 0 })) }); }
+  sendRoster(r) { r.dirty = false; this.cast(r, { t: 'roster', ps: r.ents.map(e => ({ id: e.id, name: e.name, color: e.color, team: e.team, k: e.k, d: e.d, rw: e.rw, bot: e.bot, form: form(e) ? 1 : 0, skin: e.prof ? Object.fromEntries(e.prof.skin.map((s, i) => [i, s]).filter(([, s]) => s >= 0)) : {}, party: e.party ? e.party[0].id : 0 })) }); }
   tickPads(now) {
     for (const p of this.pads) {
       const m = p.mode; let r = p.room; const on = this.withParty(this.lobby.ents.filter(e => (e.p.x - p.x) ** 2 + (e.p.z - p.z) ** 2 < p.r * p.r), m); p.n = on.length;
@@ -426,10 +449,11 @@ export class Game {
       else { if (!r) { r = p.room = new Room(m, 'arena', this.arena); r.state = 'play'; r.endAt = now + MATCH_TIME; this.rooms.push(r); } for (const e of on.slice(0, MAX_HUMANS - r.humans)) this.move(e, r); }
     }
   }
-  packs(r, e, now) { if (e.hp >= 100) return; for (let i = 0; i < r.packAt.length; i++) if (now >= r.packAt[i] && len(sub(r.map.packs[i], e.p)) < 1.1) { e.hp = Math.min(100, e.hp + 50); r.packAt[i] = now + PACK_RESPAWN; this.send(e, { t: 'pack' }); return; } }
+  packs(r, e, now) { const top = maxHp(e); if (e.hp >= top) return; for (let i = 0; i < r.packAt.length; i++) if (now >= r.packAt[i] && len(sub(r.map.packs[i], e.p)) < 1.1) { e.hp = Math.min(top, e.hp + 50); r.packAt[i] = now + PACK_RESPAWN; this.send(e, { t: 'pack' }); return; } }
 
   // ---------- 봇 ----------
   think(b, now, dt) {
+    b.gun ??= b.w; const swapTo = b.target?.adapt.has(b.gun) ? 1 : b.gun; if (b.w !== swapTo) { b.w = swapTo; b.reloadUntil = -1; b.nextFire = now + .4; }  // 총에 적응한 상대에게는 칼을 들고 달려든다
     const r = b.room, gun = W[b.w], g = () => rnd() + rnd() - 1, turn = (to, max) => { b.yaw = wrap(b.yaw + Math.max(-max, Math.min(max, wrap(to - b.yaw)))); return Math.abs(wrap(to - b.yaw)); };
     if (now >= b.thinkAt) {
       b.thinkAt = now + .2 + rnd() * .1; let best = null, bd = 45;
@@ -446,9 +470,10 @@ export class Game {
     if (b.target) {
       const d = sub(add(b.target.p, V(0, b.target.low ? .6 : 1.05, 0)), b.eye), flat = Math.hypot(d.x, d.z), dist = len(d), off = turn(Math.atan2(-d.x, -d.z), 6 * dt); b.pitch = Math.atan2(d.y, flat);
       if (now >= b.strafeAt) { b.strafeAt = now + .5 + rnd(); b.strafe = pick(3) - 1; }
-      const ux = d.x / Math.max(flat, .01), uz = d.z / Math.max(flat, .01), want = gun.pellets > 1 ? 6 : 14, fwd = flat > want ? .8 : flat < want * .4 ? -.6 : 0;
+      const ux = d.x / Math.max(flat, .01), uz = d.z / Math.max(flat, .01), stab = gun.kind === 'melee', want = stab ? 1.5 : gun.pellets > 1 ? 6 : 14, fwd = flat > want ? (stab ? 1 : .8) : flat < want * .4 ? -.6 : 0;
       mx = ux * fwd - uz * b.strafe * .8; mz = uz * fwd + ux * b.strafe * .8; b.path = null;
-      if (b.reloadUntil < 0 && now >= b.burstAt && off < .25 && now >= b.nextFire + .05 && b.ammo[b.w] > 0) {
+      if (stab) { if (dist < 2.3 && off < .5 && now >= b.nextFire) { this.slash(b, b.eye, mul(d, 1 / dist), now, now); b.nextFire = now + .6 + BOT_REACT[b.skill]; } }
+      else if (b.reloadUntil < 0 && now >= b.burstAt && off < .25 && now >= b.nextFire + .05 && b.ammo[b.w] > 0) {
         const sp = BOT_ERROR[b.skill] + (now - b.seenAt < 1.2 ? .02 : 0) + (gun.pellets > 1 ? .03 : 0), dirs = Array.from({ length: gun.pellets }, () => { const v = add(mul(d, 1 / dist), mul(V(g(), g(), g()), sp)); return mul(v, 1 / len(v)); });
         this.shoot(b, b.eye, dirs, now, now, BOT_DAMAGE[b.skill]); if (!pick(6)) b.burstAt = now + BOT_REACT[b.skill] * (1 + rnd());
       }

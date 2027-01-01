@@ -6,7 +6,7 @@ import { mat, skinMat } from './skins.js';
 const M = {
   steel: mat('#8f989c', .32, .85), dark: mat('#3b4246', .4, .7), black: mat('#24292c', .5, .45), poly: mat('#343a3d', .72, .08), rubber: mat('#1d2022', .9, 0),
   wood: mat('#83451f', .48, .05), brass: mat('#d9a441', .28, .9), chrome: mat('#dce4e8', .16, .95), tan: mat('#b99763', .62, .1), olive: mat('#5d6f45', .62, .1),
-  slate: mat('#566572', .45, .35), white: mat('#e6ebea', .35, .15), red: mat('#b3242f', .5, .1), yellow: mat('#e3a321', .45, .3), blade: mat('#c9d3d8', .2, .9),
+  bone: mat('#f1f1ec', .6, .04), slate: mat('#566572', .45, .35), white: mat('#e6ebea', .35, .15), red: mat('#b3242f', .5, .1), yellow: mat('#e3a321', .45, .3), blade: mat('#c9d3d8', .2, .9),
   glass: mat('#1d4a66', .05, .9), glow: new THREE.MeshBasicMaterial({ color: '#4ff0e0' }), hell: new THREE.MeshBasicMaterial({ color: '#ff2a1e' }), violet: new THREE.MeshBasicMaterial({ color: '#a24dff' }), sky: new THREE.MeshBasicMaterial({ color: '#58d2ff' }), dot: new THREE.MeshBasicMaterial({ color: '#ff3b30' })
 };
 M.glow.userData.shared = M.hell.userData.shared = M.violet.userData.shared = M.sky.userData.shared = M.dot.userData.shared = true;
@@ -120,6 +120,14 @@ export function buildGun(model, skin) {
       side(.014, .04, -.046, .016, M.rubber);
       ext([[-.22, -.016], [-.1, -.014], [-.018, -.016], [-.018, .017], [-.1, .015], [-.22, .015]], .024, M.dark, { bevel: .008 }); for (let i = 0; i < 7; i++) box(.005, .035, .0255, -.2 + i * .025, 0, M.violet);
       ext([[-.245, 0], [-.23, -.021], [-.215, -.018], [-.215, .018], [-.23, .021]], .026, M.white, { bevel: .005 }); tip = -.74; break; }
+    case 'mahora': { // 마허라의 손: 검은 줄이 난 하얀 팔과 손, 손등에서 뻗은 뾰족한 칼날
+      ext([[-.34, -.05], [-.2, -.058], [-.06, -.036], [-.05, .03], [-.2, .046], [-.34, .04]], .088, M.bone, { bevel: .022 }); for (let i = 0; i < 4; i++) { const o = box(.016, .1, .092, -.29 + i * .062, -.004, M.black); o.rotation.x = .25; }
+      ext([[-.06, -.034], [.03, -.04], [.055, -.02], [.055, .016], [.03, .03], [-.06, .028]], .1, M.bone, { bevel: .014 });
+      for (let i = 0; i < 4; i++) { const x = -.039 + i * .026, l = [.0, .016, .012, -.008][i]; ext([[.03, .014], [.095 + l, .026], [.15 + l, .006], [.178 + l, -.04], [.16 + l, -.046], [.136 + l, -.014], [.09 + l, .0], [.03, -.014]], .023, M.bone, { x, bevel: .007 }); ext([[.162 + l, -.03], [.182 + l, -.034], [.176 + l, -.088]], .016, M.black, { x, bevel: .003 }); box(.006, .005, .024, .1 + l, .024, M.black, x); }
+      ext([[-.02, -.02], [.03, -.03], [.085, -.06], [.11, -.096], [.092, -.1], [.06, -.078], [-.01, -.056]], .026, M.bone, { x: -.056, bevel: .008 }); ext([[.096, -.088], [.114, -.092], [.118, -.138]], .016, M.black, { x: -.056, bevel: .003 });
+      ext([[-.24, .05], [-.1, .044], [.42, .05], [.72, .078], [.42, .1], [.02, .104], [-.06, .124], [-.13, .1], [-.24, .088]], .013, M.blade, { bevel: .0052 }); ext([[-.1, .07], [.4, .073], [.56, .078], [.4, .081], [-.1, .081]], .0145, M.dark, { bevel: .001 });
+      for (const f of [-.2, -.13, -.02]) ext([[f, .022], [f + .026, .022], [f + .032, .112], [f + .006, .112]], .03, M.rubber, { bevel: .005 });
+      tip = -.72; break; }
     case 'demon': { // 마왕의 검: 가시 돋은 검은 칼날, 뿔 달린 코등이, 붉은 눈
       const c = f => f * f * .1, dn = [], up = []; for (let i = 0; i <= 14; i++) { const f = .02 + i * .05; dn.push([f, c(f) - .019 - (i > 10 ? 0 : .004 * Math.sin(i * 1.1))]); }
       for (let i = 0; i < 13; i++) { const f = .03 + i * .052; up.push([f, c(f) + .017]); if (i & 1 && i < 12) up.push([f + .006, c(f) + .045 - i * .0012], [f + .03, c(f) + .019]); } up.push([.775, .088]);

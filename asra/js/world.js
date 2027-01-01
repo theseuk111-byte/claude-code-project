@@ -199,6 +199,8 @@ const chMat = patch(Mat({ vertexColors: true, roughness: .62, side: THREE.Double
 const hitMat = patch(Mat({ vertexColors: true, roughness: .6, side: THREE.DoubleSide }), { rim: 1, det: 1, flash: '.3,.16,.1' });
 const iceMat = patch(Mat({ vertexColors: true, roughness: .25, side: THREE.DoubleSide, color: '#8fd0ff' }), { rim: 1, det: 1, flash: '.06,.24,.42' });
 
+const petMat = patch(Mat({ vertexColors: true, roughness: .45, side: THREE.DoubleSide, color: '#7dffd0' }), { rim: 1, det: 1, flash: '.0,.09,.07' }), emberMat = patch(Mat({ vertexColors: true, roughness: .45, side: THREE.DoubleSide, color: '#ffb884' }), { rim: 1, det: 1, flash: '.24,.05,.0' }); // 소환수
+emberMat.color.setRGB(1.5, .36, .08); petMat.color.multiplyScalar(1.25);
 const disMat = patch(Mat({ vertexColors: true, roughness: .62, side: THREE.DoubleSide }), { rim: 1, det: 1, dis: 1 }); // 보스가 사라질 때
 /* 색만 다른 몬스터용 재질 */
 const TINT = {}, tintMat = (c, k = 1) => TINT[c + k] || (TINT[c + k] = (() => { const m = patch(Mat({ vertexColors: true, roughness: .62, side: THREE.DoubleSide, color: c }), { rim: 1, det: 1 }); m.color.multiplyScalar(k); return m; })());

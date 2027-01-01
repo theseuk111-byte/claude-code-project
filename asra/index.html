@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <title>아스라 섬</title>
-<meta name="description" content="귀여운 펭귄이 되어 다른 플레이어들과 다른 플레이어들과 다른 플레이어들과 다른 플레이어들과 오픈월드 섬을 모험하고 레이드 보스를 잡는 무료 온라인 온라인 온라인 온라인 3D 액션 RPG. 설치 없이 PC와 휴대폰 브라우저에서 바로 할 수 있습니다.">
+<meta name="description" content="귀여운 펭귄이 되어 다른 플레이어들과 다른 플레이어들과 다른 플레이어들과 다른 플레이어들과 다른 플레이어들과 다른 플레이어들과 다른 플레이어들과 오픈월드 섬을 모험하고 레이드 보스를 잡는 무료 온라인 온라인 온라인 온라인 온라인 온라인 온라인 3D 액션 RPG. 설치 없이 PC와 휴대폰 브라우저에서 바로 할 수 있습니다.">
 <meta name="theme-color" content="#2b86dd">
 <meta property="og:type" content="website"><meta property="og:title" content="아스라 섬"><meta property="og:description" content="다른 플레이어와 함께하는 펭귄 오픈월드 3D 액션 RPG. 브라우저에서 바로 시작하세요."><meta property="og:image" content="https://theseuk111-byte.github.io/claude-code-project/asra/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest">
@@ -85,7 +85,7 @@ svg{width:24px;height:24px;display:block}
 <script src="lib/three.min.js"></script>
 <script src="lib/mqtt.min.js"></script><script src="js/net.js"></script><script src="js/world.js"></script><script src="js/forge.js"></script><script src="js/actors.js"></script><script>
 (async()=>{ // 캐릭터를 하나씩 조형하며 진행률을 보여준 뒤 게임을 시작
-const L=[makeHero,...(NET.can?['k','m','b'].flatMap(j=>[1,2].map(t=>()=>makeHero(j,t))):[]),...Object.values(NPCM),...Object.values(MODEL)],lp=document.getElementById('lp');
+const L=[makeHero,...(NET.can?['k','m','b','s'].flatMap(j=>[1,2].map(t=>()=>makeHero(j,t))):[]),...Object.values(NPCM),...Object.values(MODEL)],lp=document.getElementById('lp');
 for(let i=0;i<L.length;i++){lp.textContent=`섬을 불러오는 중입니다 ${Math.round(i/L.length*100)}%`;await new Promise(r=>setTimeout(r));L[i]()}
 const s=document.createElement('script');s.src='js/game.js';document.body.append(s)})().catch(e=>{document.getElementById('lp').textContent='게임을 시작하지 못했습니다. 새로고침해 주세요.';console.error(e)})
 </script>

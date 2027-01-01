@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>STEP ZONE</title>
-<link rel="stylesheet" href="style.css?v=270101114654">
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","./world.js":"./world.js?v=270101114654","./guns.js":"./guns.js?v=270101114654","./skins.js":"./skins.js?v=270101114654","./sounds.js":"./sounds.js?v=270101114654","./server.js":"./server.js?v=270101114654","./net.js":"./net.js?v=270101114654"}}</script>
+<link rel="stylesheet" href="style.css?v=270101154834">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","./world.js":"./world.js?v=270101154834","./guns.js":"./guns.js?v=270101154834","./skins.js":"./skins.js?v=270101154834","./sounds.js":"./sounds.js?v=270101154834","./server.js":"./server.js?v=270101154834","./net.js":"./net.js?v=270101154834"}}</script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js" integrity="sha384-u4uqeACkFcoKl57rBQJHVGDd1pqhW4w8X3WjTu1ZksPdxoLqdt34jpoNkJisE25W" crossorigin="anonymous"></script>
 </head>
@@ -16,7 +16,7 @@
   <div id="stick" hidden><i></i></div>
   <button type="button" class="fight" id="bfire">발사</button><button type="button" class="fight" id="baim">조준</button><button type="button" class="fight" id="bload">장전</button>
   <button type="button" id="bjump">점프</button><button type="button" id="bslide">앉기</button>
-  <div id="bar"><button type="button" class="calm" id="bshop">상점</button><button type="button" id="bparty">파티</button><button type="button" id="bchat">채팅</button><button type="button" class="fight" id="bboard">점수</button><button type="button" id="bmenu">메뉴</button></div>
+  <div id="bar"><button type="button" class="calm" id="bshop">상점</button><button type="button" class="calm" id="bview" hidden>모습</button><button type="button" id="bparty">파티</button><button type="button" id="bchat">채팅</button><button type="button" class="fight" id="bboard">점수</button><button type="button" id="bmenu">메뉴</button></div>
 </div>
 
 <div id="hud" hidden>
@@ -93,11 +93,11 @@
     <input id="vol" type="range" min="0" max="1" step="0.05">
     <dl class="pc">
       <dt>WASD / 방향키</dt><dd>이동</dd><dt>Shift</dt><dd>달리기</dd><dt>Space</dt><dd>점프</dd><dt>C</dt><dd>앉기, 달리면서 누르면 슬라이딩</dd>
-      <dt>좌클릭</dt><dd>발사</dd><dt>우클릭</dt><dd>조준, 카타나는 총알 반사, 무한한 검은 거대 구슬 (F: 칼을 뽑으며 바로 스킬)</dd><dt>R</dt><dd>재장전</dd>
+      <dt>좌클릭</dt><dd>발사</dd><dt>우클릭</dt><dd>조준, 카타나는 총알 반사, 무한한 검은 거대 구슬, 마허라의 손은 세계참 (F: 칼을 뽑으며 바로 스킬)</dd><dt>R</dt><dd>재장전</dd>
       <dt>1~3 / 휠</dt><dd>무기 변경</dd><dt>Tab</dt><dd>점수판</dd><dt>B</dt><dd>상점 (로비)</dd><dt>P</dt><dd>파티</dd><dt>Enter</dt><dd>채팅</dd>
     </dl>
   </div>
 </section>
-<script type="module" src="game.js?v=270101114654"></script>
+<script type="module" src="game.js?v=270101154834"></script>
 </body>
 </html>

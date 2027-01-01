@@ -144,7 +144,49 @@ export function buildAvatar() {
   const arms = new THREE.Group(); arms.position.y = 1.28; root.add(arms);
   const ra = box(arms, .14, .14, .5, .3, -.05, -.2, suit), la = box(arms, .14, .14, .58, -.18, -.08, -.28, suit); ra.rotation.y = .25; la.rotation.y = -.55;
   const tag = sign(2, .5); tag.position.y = 2.2; root.add(tag);
-  return { root, suit, head, legs, arms, guns: {}, tag, buf: [], phase: 0, fall: 0, last: new THREE.Vector3() };
+  return { root, suit, dark, visor, head, legs, arms, guns: {}, tag, buf: [], phase: 0, fall: 0, last: new THREE.Vector3() };
+}
+
+// 마허라 변신: 온몸이 하얘지고 머리 위 황금 바퀴, 눈가의 날개, 찢어진 검은 반바지가 생긴다
+export function setForm(a, on) {
+  if (!on && !a.form) return; if (!a.form) a.form = buildForm(a);
+  const f = a.form; f.on = on; for (const p of f.parts) p.visible = on; a.tag.position.y = on ? 2.75 : 2.2;
+  a.dark.color.set(on ? '#dcdcd8' : '#2c3331'); a.visor.color.set(on ? '#f4f4f0' : '#0e1514'); a.visor.metalness = on ? 0 : .7; a.visor.roughness = on ? .7 : .15; a.dark.emissive.set(on ? '#3c3c40' : '#000000'); a.visor.emissive.set(on ? '#46464a' : '#000000'); if (on) { a.suit.color.set('#f4f4f0'); a.suit.emissive.set('#46464a'); }
+}
+function buildForm(a) {
+  const std = (color, rough = .7, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, side: THREE.DoubleSide }), black = std('#17171a', .95), line = std('#3a3a40', .8), gold = std('#ffc21f', .35, .2), bone = std('#fbfbf7', .55), grey = std('#a9a9ad', .7);
+  gold.emissive.set('#6b4300'); bone.emissive.set('#4a4a4c');
+  const parts = [], put = (p, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }, group = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); parts.push(g); return g; }, B = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+  // 머리 위 바퀴: 테, 살 여덟 개, 밖으로 튀어나온 손잡이
+  const wheel = group(a.head, 0, .86, 0), spin = new THREE.Group(); wheel.rotation.x = .38; wheel.add(spin);
+  put(spin, new THREE.TorusGeometry(.33, .035, 10, 40), gold, 0, 0, 0).rotation.x = Math.PI / 2; put(spin, new THREE.CylinderGeometry(.085, .085, .075, 20), gold, 0, 0, 0); put(spin, new THREE.TorusGeometry(.15, .014, 8, 28), gold, 0, 0, 0).rotation.x = Math.PI / 2;
+  for (let i = 0; i < 8; i++) { const q = i * Math.PI / 4, c = Math.cos(q), s = Math.sin(q), o = put(spin, new THREE.CylinderGeometry(.018, .018, .44, 8), gold, c * .22, 0, s * .22); o.rotation.set(0, -q, Math.PI / 2, 'YXZ'); put(spin, new THREE.SphereGeometry(.042, 12, 10), gold, c * .46, 0, s * .46); }
+  // 눈가에서 뻗은 날개: 깃 네 장씩
+  const wings = [-1, 1].map(k => {
+    const g = group(a.head, k * .1, .24, -.2);
+    [[.62, .5, 0], [.56, .24, .012], [.46, -.02, .024], [.32, -.26, .036]].forEach(([l, up, z], i) => {
+      const sh = new THREE.Shape(); sh.moveTo(0, -.035); sh.quadraticCurveTo(l * .5, -.075, l, .03); sh.quadraticCurveTo(l * .5, .085, 0, .035);
+      const o = put(g, new THREE.ExtrudeGeometry(sh, { depth: .012, bevelEnabled: false }), i % 2 ? grey : bone, 0, 0, z); o.rotation.z = up; if (k < 0) { o.scale.x = -1; o.rotation.z = -up; }
+    }); return g;
+  });
+  // 이를 드러낸 입
+  const mouth = group(a.head, 0, .1, -.195); put(mouth, B(.26, .085, .015), black, 0, 0, 0); for (let i = 0; i < 7; i++) for (const y of [-.02, .02]) put(mouth, B(.028, .032, .02), bone, -.105 + i * .035, y, -.004);
+  // 몸의 검은 무늬
+  const mark = group(a.root, 0, 1.1, 0); for (const k of [-1, 1]) { for (let i = 0; i < 3; i++) { const o = put(mark, B(.2, .022, .012), line, k * .15, .14 - i * .11, -.184); o.rotation.z = k * (.45 - i * .1); } put(mark, B(.022, .3, .3), line, k * .283, .02, 0); } put(mark, B(.02, .34, .012), line, 0, .02, -.184);
+  for (const k of [-1, 1]) { const g = group(a.arms, k > 0 ? .3 : -.18, k > 0 ? -.05 : -.08, k > 0 ? -.2 : -.28); g.rotation.y = k > 0 ? .25 : -.55; for (let i = 0; i < 3; i++) put(g, B(.148, .148, .022), line, 0, 0, -.14 + i * .14); }
+  // 찢어진 검은 반바지
+  const waist = group(a.root, 0, .8, 0); put(waist, B(.49, .2, .32), black, 0, 0, 0); put(waist, B(.5, .035, .33), line, 0, .09, 0);
+  a.legs.forEach((l, n) => {
+    const g = group(l, 0, 0, 0); put(g, B(.225, .3, .255), black, 0, -.13, 0);
+    for (let i = 0; i < 3; i++) for (const z of [-.118, .118]) { const h = [.17, .09, .22][(i + n + (z > 0 ? 1 : 0)) % 3], o = put(g, new THREE.ConeGeometry(.05, h, 3), black, -.07 + i * .07, -.27 - h / 2, z); o.rotation.x = Math.PI; o.scale.z = .35; }
+    for (const x of [-.105, .105]) for (const z of [-.05, .05]) { const h = z > 0 ? .2 : .11, o = put(g, new THREE.ConeGeometry(.055, h, 3), black, x, -.27 - h / 2, z); o.rotation.x = Math.PI; o.scale.x = .35; }
+  });
+  return { parts, spin, wings, turn: 0, on: true };
+}
+// 바퀴는 적응할 때마다 한 칸씩 돌고, 날개는 늘 나부낀다
+export function liveForm(a, t, dt) {
+  const f = a.form; if (!f?.on) return; f.spin.rotation.y += (f.turn - f.spin.rotation.y) * Math.min(1, dt * 7);
+  f.wings.forEach((g, i) => { const k = i ? 1 : -1; g.rotation.set(Math.sin(t * 5 + i) * .07, k * (-.55 + Math.sin(t * 6.5) * .2), k * Math.sin(t * 6.5 + .8) * .1); });
 }
 
 // 들고 있는 무기를 필요할 때 만들어 붙인다

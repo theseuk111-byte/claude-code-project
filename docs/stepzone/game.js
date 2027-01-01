@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COLORS, TEAMS, MODES, FONT, buildMap, buildAvatar, holdGun } from './world.js';
+import { COLORS, TEAMS, MODES, FONT, buildMap, buildAvatar, holdGun, setForm, liveForm } from './world.js';
 import { buildGun, icon } from './guns.js';
 import { RARE, animateSkins } from './skins.js';
 import { makeNoise, playShot, playFly } from './sounds.js';
@@ -49,7 +49,8 @@ const frozen = () => kind === 'duel' && snap?.phase === 'ready';
 // 버프가 붙은 스킨을 입히면 그 능력으로 바뀐 무기가 된다
 const geared = new Map(), gear = w => { const s = prof.skin[w] ?? -1, b = limits.skins?.[s]?.buff; if (!b) return WEAPONS[w]; const k = w * 1000 + s; if (!geared.has(k)) geared.set(k, { ...WEAPONS[w], ...b }); return geared.get(k); };
 const W = () => gear(me.w);
-const slots = () => prof.load.filter(w => w >= 0);
+const myForm = () => { const w = WEAPONS[prof.load[2]]; return w?.only ? w : null; }, maxHp = () => myForm()?.hp ?? 100, home = () => prof.load[myForm() ? 2 : 0];
+const slots = () => prof.load.filter(w => w >= 0 && !(myForm() && WEAPONS[w].kind === 'gun'));
 
 // ---------- 소리 (파일 없이 합성) ----------
 let ac, noise, master;
@@ -112,12 +113,12 @@ if ($('code')) {
 }
 const DELAY = () => net.remote ? net.delay ?? .2 : .1;  // 인터넷으로 오는 위치는 조금 늦게 그려야 끊기지 않는다
 function teleport(m) { me.pos.set(...m.p); me.vel.set(0, 0, 0); me.epoch = m.e; if (m.yaw !== undefined) { me.yaw = m.yaw; me.pitch = 0; } }
-function refill(fresh) { ammo = WEAPONS.map((w, i) => w.kind === 'nade' && !fresh && ammo[i] !== undefined ? ammo[i] : w.mag); if (fresh) nadeUntil = 0; parryUntil = parryAt = 0; me.slide = 0; me.low = 0; reloadEnd = 0; nextFire = 0; me.hp = 100; me.alive = true; me.w = prof.load[0]; }
+function refill(fresh) { ammo = WEAPONS.map((w, i) => w.kind === 'nade' && !fresh && ammo[i] !== undefined ? ammo[i] : w.mag); if (fresh) nadeUntil = 0; parryUntil = parryAt = 0; me.slide = 0; me.low = 0; reloadEnd = 0; nextFire = 0; me.hp = maxHp(); me.alive = true; me.w = home(); }
 const nameOf = id => roster.get(id)?.name ?? '?';
 
 const on = {
   welcome(m) { me.id = m.id; WEAPONS = RULES.weapons; limits = RULES; joined = true; clock = null; party = []; inviteUntil = 0; $('invite').hidden = true; $('title').hidden = true; $('hud').hidden = false; refill(true); if (!locked) { if ($('code')) lock(); else freeLook = true; } if (touch) startTouch(); },
-  profile(m) { prof = m; mine = m; save('profile', JSON.stringify(m)); if (room === 'lobby') me.w = m.load[0]; text('iron', '철 ' + m.iron.toLocaleString()); slotKey = ''; if (shopOpen && panel === 'shop') drawShop(); },
+  profile(m) { prof = m; mine = m; save('profile', JSON.stringify(m)); if (room === 'lobby') me.w = home(); if (bview) bview.hidden = !myForm(); if (!myForm()) mirror = false; text('iron', '철 ' + m.iron.toLocaleString()); slotKey = ''; if (shopOpen && panel === 'shop') drawShop(); },
   nade(m) { ammo[m.w] = m.n; nadeUntil = m.left > 0 ? now() + m.left : 0; slotKey = ''; },
   notice(m) { notice(m.m); },
   party(m) { party = m.m; drawParty(); for (const [id, a] of avatars) dress(id, a); },
@@ -126,14 +127,14 @@ const on = {
   iron(m) { const d = document.createElement('div'); d.textContent = `+${m.n} 철  ${m.why}`; $('gain').append(d); setTimeout(() => d.remove(), 2600); },
   bought() { tone(700, .1, .25); setTimeout(() => tone(1050, .2, .25), 90); },
   scene(m) {
-    room = m.room; kind = m.kind; me.team = m.team; ended = false; snap = null; roundMsg = null; closeShop(); for (const n of nadeMesh.values()) scene.remove(n); nadeMesh.clear(); roster.clear();
+    mirror = false; for (const c of cuts) c.end(); cuts.length = 0; room = m.room; kind = m.kind; me.team = m.team; ended = false; snap = null; roundMsg = null; closeShop(); for (const n of nadeMesh.values()) scene.remove(n); nadeMesh.clear(); roster.clear();
     for (const a of avatars.values()) dropAvatar(a); avatars.clear();
     useWorld(worlds[m.map]); teleport(m); refill(true); drawParty();
     $('board').hidden = true; $('feed').textContent = ''; $('top').textContent = ''; $('top').dataset.k = ''; $('leave').hidden = room === 'lobby';
     if (inMatch() && kind !== 'duel') banner(kind === 'team' ? (me.team === 0 ? '레드 팀' : '블루 팀') : MODES[room].name, kind === 'team' ? `${limits.teamKills}킬을 먼저 달성하는 팀이 승리` : `${limits.ffaKills}킬을 먼저 달성하면 승리`, 2.5);
     if (inMatch()) { tone(440, .15, .2); setTimeout(() => tone(660, .3, .2), 150); }
   },
-  roster(m) { roster = new Map(m.ps.map(p => [p.id, p])); for (const [id, a] of avatars) dress(id, a); if (!$('board').hidden) drawBoard(); if (shopOpen && panel === 'party') drawParty(); },
+  roster(m) { roster = new Map(m.ps.map(p => [p.id, p])); for (const [id, a] of avatars) dress(id, a); if (selfA) dress(me.id, selfA); if (!$('board').hidden) drawBoard(); if (shopOpen && panel === 'party') drawParty(); },
   tp: teleport,
   spawn(m) { teleport(m); refill(); },
   snap(m) {
@@ -186,6 +187,23 @@ const on = {
     if (m.k === me.id || m.v === me.id) d.className = 'me'; $('feed').append(d); while ($('feed').childElementCount > 5) $('feed').firstChild.remove(); setTimeout(() => d.remove(), 6000);
     if (m.v === me.id) { me.alive = false; me.self = m.k === me.id; respawnAt = now() + m.wait; me.killer = nameOf(m.k); }
   },
+  // 세계참: 바닥에 금이 가고, 낮게 울린 뒤 참격이 날아간다
+  world(m) {
+    const d = m.id === me.id ? 0 : new THREE.Vector3(...m.p).distanceTo(me.pos), v = 1 / (1 + d * .025);
+    if (m.id === me.id) { parryAt = now() + m.cool; blastSeen = now(); slotKey = ''; } cuts.push(buildCut(m));
+    tone(34, m.wait + .3, .9 * v, 'sine', 70); tone(68, m.wait + .2, .4 * v, 'triangle', 130); burst(.35 * v, m.wait + .2, 260);
+    setTimeout(() => {
+      if (m.id === me.id) kick = 1; else { const a = avatars.get(m.id); if (a) a.swing = 1; } shake = Math.max(shake, 1.5 * v);
+      burst(1 * v, 1.9, 1500); burst(.8 * v, 2.6, 320); tone(62, 2.2, 1 * v, 'sine', 21); tone(41, 2.6, .8 * v, 'triangle', 18); tone(5200, .3, .16 * v, 'sawtooth', 260); tone(1900, 1.1, .08 * v, 'triangle', 1700);
+    }, m.wait * 1000);
+  },
+  // 바퀴가 한 칸 돌며 그 총에 적응한다
+  adapt(m) {
+    const a = m.id === me.id ? selfA : avatars.get(m.id); if (a?.form) a.form.turn += Math.PI / 4; const v = m.id === me.id || !a ? 1 : 1 / (1 + a.root.position.distanceTo(me.pos) * .06);
+    tone(210, .3, .4 * v, 'square', 120); setTimeout(() => { tone(1250, .6, .25 * v, 'triangle', 1190); tone(95, .35, .6 * v, 'sine', 50); }, 190);
+    if (m.id === me.id) notice(`적응 완료! 이제 ${WEAPONS[m.w].name}은(는) 통하지 않아요`);
+  },
+  immune(m) { tone(260, .08, .22, 'square', 180); if (now() > immuneAt) { immuneAt = now() + 3; notice(`${m.name}이(가) ${WEAPONS[m.w].name}에 적응했어요! 칼이나 수류탄을 쓰세요`); } },
   blast(m) {
     if (m.id === me.id) { parryAt = now() + limits.parryCool; blastSeen = now(); kick = 1; shake = Math.max(shake, .5); slotKey = ''; } else { const a = avatars.get(m.id); if (a) a.swing = 1; }
     const v = m.id === me.id ? 1 : 1 / (1 + new THREE.Vector3(...m.p).distanceTo(me.pos) * .05); tone(55, 1.3, .6 * v, 'sine', 210); tone(110, 1, .3 * v, 'triangle', 420); tone(700, .5, .14 * v, 'sine', 90); burst(.3 * v, .5, 500);
@@ -216,7 +234,7 @@ const on = {
 // ---------- 다른 플레이어 ----------
 function dress(id, a) {
   const r = roster.get(id); if (!r) return;
-  const c = r.team >= 0 ? TEAMS[r.team] : COLORS[r.color]; a.suit.color.set(c); const pal = party.some(p => p.id === id);
+  const c = r.team >= 0 ? TEAMS[r.team] : COLORS[r.color]; a.suit.color.set(c); setForm(a, !!r.form); const pal = party.some(p => p.id === id);
   a.tag.userData.draw(r.name + c + pal, (g, w, h) => {
     g.font = `800 56px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 12; g.lineJoin = 'round'; g.strokeStyle = 'rgba(0,0,0,.75)'; g.strokeText(r.name, w / 2, h / 2, w - 20); g.fillStyle = pal ? '#8dffb0' : '#fff'; g.fillText(r.name, w / 2, h / 2, w - 20);
   });
@@ -247,9 +265,43 @@ function moveAvatars(dt) {
       h.quaternion.identity().slerp(whirl(a.spin), a.parryMix); h.position.set(.17 * (1 - a.parryMix), .08 * a.parryMix, -.45 - .2 * a.parryMix);
       if (!a.trail) { a.trail = bladeTrail(.95); a.arms.add(a.trail); } a.trail.visible = a.parryMix > .05; a.trail.material.opacity = .4 * a.parryMix; a.trail.position.copy(h.position); a.trail.rotation.z = Math.PI - a.spin; if (guard) a.arms.rotation.x = pitch * .5 + a.parryHit * .15;
     } else if (a.trail) a.trail.visible = false;
-    a.suit.emissive.set(a.prot && inMatch() ? '#555555' : '#000000');
+    liveForm(a, now(), dt); a.suit.emissive.set(a.form?.on ? (a.prot && inMatch() ? '#808080' : '#46464a') : a.prot && inMatch() ? '#555555' : '#000000');
   }
 }
+
+// 로비에서 내 모습 보기 (V): 카메라가 앞에 서고, 마우스로 몸을 돌려 본다
+let mirror = false, mirrorYaw = 0, selfA = null, immuneAt = 0;
+function toggleMirror() { if (room !== 'lobby' || !myForm()) return; mirror = !mirror; mirrorYaw = me.yaw; if (mirror && !selfA) { selfA = buildAvatar(); selfA.tag.visible = false; scene.add(selfA.root); dress(me.id, selfA); } }
+function moveSelf(dt) {
+  if (!selfA) return; const a = selfA; a.root.visible = mirror; if (!mirror) return;
+  a.root.position.copy(me.pos); a.root.rotation.y = me.yaw; a.head.rotation.x = me.pitch * .8; a.arms.rotation.x = me.pitch; holdGun(a, me.w, W().model, skinKey(me.w)); liveForm(a, now(), dt);
+  const v = Math.hypot(me.vel.x, me.vel.z); a.phase += v * dt * 2.1; const s = Math.sin(a.phase) * clamp(v / 5, 0, 1) * .8; a.legs[0].rotation.x = s; a.legs[1].rotation.x = -s;
+  const o = new THREE.Vector3(me.pos.x, me.pos.y + 1.55, me.pos.z), f = new THREE.Vector3(-Math.sin(mirrorYaw), .06, -Math.cos(mirrorYaw)).normalize(); cam.position.copy(o).addScaledVector(f, Math.min(3.1, Math.max(.8, rayWall(o, f) - .3))); cam.lookAt(o.x, o.y - .1, o.z);
+}
+
+// ---------- 세계참 ----------
+const cuts = [];
+function buildCut(m) {
+  const g = new THREE.Group(), born = now(), [hx, hz] = world.half, dx = -Math.sin(m.yaw), dz = -Math.cos(m.yaw), edge = (o, d, h) => Math.abs(d) < 1e-6 ? 1e9 : ((d > 0 ? h : -h) - o) / d, L = Math.max(2, Math.min(edge(m.p[0], dx, hx), edge(m.p[2], dz, hz)));
+  g.position.set(m.p[0], 0, m.p[2]); g.rotation.y = m.yaw; scene.add(g);
+  const add = (geo, color, opacity, glow) => { const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending })); o.userData.o = opacity; g.add(o); return o; };
+  const line = (w, y, color, op, glow) => { const o = add(new THREE.BoxGeometry(w, .012, 1).translate(0, 0, -.5), color, op, glow); o.position.y = y; return o; };
+  const moon = (back, wide) => { const s = new THREE.Shape(); s.moveTo(-1.6, -.6); s.quadraticCurveTo(5.2, 5, -1.6, 11); s.quadraticCurveTo(back, 5, -1.6, -.6); return new THREE.ExtrudeGeometry(s, { depth: wide, bevelEnabled: false, curveSegments: 20 }).translate(0, 0, -wide / 2).rotateY(Math.PI / 2); };
+  const warn = line(.16, .03, '#ffffff', .8, true), glow = line(1.5, .03, '#8fa6ff', .5, true), scar = line(.5, .045, '#050507', .95), sheet = add(new THREE.BoxGeometry(.05, 10, 1).translate(0, 5, -.5), '#dfe6ff', .3, true);
+  const front = [add(moon(1.3, .22), '#ffffff', 1), add(moon(.4, .8), '#9fb2ff', .4, true), add(moon(2.1, .3), '#08080c', .9)]; front[2].position.x = .0; front[2].scale.set(1, .97, 1);
+  const parts = [glow, scar, sheet, ...front]; scar.renderOrder = 5; for (const p of parts) p.visible = false; let dust = 0;
+  return {
+    end() { scene.remove(g); g.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); },
+    step() {
+      const t = now() - born - m.wait; if (t < 0) { warn.scale.z = L * clamp(1 + t / m.wait * 1, .05, 1); warn.material.opacity = .4 + Math.random() * .5; return true; }
+      const s = Math.min(L, t * m.speed), over = t - L / m.speed; warn.visible = false; for (const p of parts) p.visible = true; for (const p of [glow, scar, sheet]) p.scale.z = s;
+      for (const f of front) { f.position.z = -s; f.visible = over < .12; } const k = clamp(1 - over / 2.2, 0, 1); scar.material.opacity = .95 * k; glow.material.opacity = .5 * k; sheet.material.opacity = .3 * clamp(1 - over / .5, 0, 1);
+      if (over < 0 && now() > dust) { dust = now() + .03; for (let i = 0; i < 3; i++) { const q = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: i % 2 ? '#ffffff' : '#6b655c', transparent: true })); q.scale.setScalar(2 + Math.random() * 4); q.position.set(m.p[0] + dx * s, .2, m.p[2] + dz * s); scene.add(q); fx.push({ m: q, life: .8, max: .8, v: new THREE.Vector3((Math.random() - .5) * 9, 2 + Math.random() * 7, (Math.random() - .5) * 9) }); } }
+      return over < 2.2;
+    }
+  };
+}
+function moveCuts() { for (let i = cuts.length - 1; i >= 0; i--) if (!cuts[i].step()) { cuts[i].end(); cuts.splice(i, 1); } }
 
 // ---------- 총알 효과 ----------
 const fx = [], tracerGeo = new THREE.BoxGeometry(.025, .025, 1), sparkGeo = new THREE.BoxGeometry(.05, .05, .05), ringGeo = new THREE.RingGeometry(.8, 1, 28);
@@ -393,17 +445,17 @@ let bannerUntil = 0;
 function banner(a, b, t = 0) { const e = $('banner'); if (e.children[0].textContent !== a) e.children[0].textContent = a; if (e.children[1].textContent !== b) e.children[1].textContent = b; e.classList.add('on'); bannerUntil = now() + t; }
 const text = (id, s) => { const e = $(id); if (e.textContent !== s) e.textContent = s; };
 let lastCount = -1, slotKey = '';
-function skillText() { if (!W()?.skill) return ''; const l = Math.ceil(parryAt - now()); if (W().skill === 'blast') return l > 0 ? `거대 구슬 ${l}초` : touch ? '거대 구슬 준비됨' : '우클릭: 거대 구슬'; return guarding() ? (parryCount ? `반사! x${parryCount}` : '반사 중!') : l > 0 ? `반사 ${l}초` : touch ? '반사 준비됨' : '우클릭: 반사'; }
+function skillText() { if (!W()?.skill) return ''; const l = Math.ceil(parryAt - now()); if (W().skill === 'world') return l > 0 ? `세계참 ${l}초` : touch ? '세계참 준비됨' : '우클릭: 세계참'; if (W().skill === 'blast') return l > 0 ? `거대 구슬 ${l}초` : touch ? '거대 구슬 준비됨' : '우클릭: 거대 구슬'; return guarding() ? (parryCount ? `반사! x${parryCount}` : '반사 중!') : l > 0 ? `반사 ${l}초` : touch ? '반사 준비됨' : '우클릭: 반사'; }
 function hud(t) {
   const m = inMatch(); $('life').hidden = $('gun').hidden = !m; $('cross').hidden = m && (ads > .6 || !me.alive || ended);
   $('cross').style.setProperty('--g', (m ? 6 + bloom * 12 + (W().pellets > 1 ? 14 : 0) + Math.hypot(me.vel.x, me.vel.z) * .8 : 6) + 'px');
-  document.body.classList.toggle('match', m); document.body.classList.toggle('parry', m && guarding()); if (touch) { const k = m && W().skill, l = Math.ceil(parryAt - t); text('baim', !k ? '조준' : l > 0 && !guarding() ? String(l) : k === 'blast' ? '구슬' : '반사'); $('baim').classList.toggle('skill', !!k && l <= 0); $('baim').classList.toggle('blast', k === 'blast'); } text('hint', m || touch ? '' : nearShop() ? 'E를 눌러 상점 열기' : 'B 상점 · P 파티 · Enter 채팅 · Esc 메뉴'); $('hint').className = !m && nearShop() ? 'big' : '';
+  document.body.classList.toggle('match', m); document.body.classList.toggle('parry', m && guarding()); if (touch) { const k = m && W().skill, l = Math.ceil(parryAt - t); text('baim', !k ? '조준' : l > 0 && !guarding() ? String(l) : k === 'world' ? '세계참' : k === 'blast' ? '구슬' : '반사'); $('baim').classList.toggle('skill', !!k && l <= 0); $('baim').classList.toggle('blast', k === 'blast'); $('baim').classList.toggle('world', k === 'world'); } text('hint', m || touch ? '' : nearShop() ? 'E를 눌러 상점 열기' : 'B 상점 · P 파티 · Enter 채팅 · Esc 메뉴' + (myForm() ? ' · V 내 모습' : '')); $('hint').className = !m && nearShop() ? 'big' : '';
   if (!snap) return;
   if (m) {
-    const hp = Math.max(0, me.hp); text('hp', String(hp)); $('life').querySelector('i').style.width = hp + '%'; $('life').className = hp <= 30 ? 'low' : '';
+    const hp = Math.max(0, me.hp); text('hp', String(hp)); $('life').querySelector('i').style.width = hp / maxHp() * 100 + '%'; $('life').className = hp <= 30 ? 'low' : '';
     const key = me.w + '|' + ammo.join() + '|' + !!reloadEnd + Math.ceil(Math.max(0, nadeUntil - t)) + '|' + skillText();
     if (key !== slotKey) {
-      slotKey = key; const a = $('ammo'), w = W(); a.classList.toggle('skill', !!w.skill); a.classList.toggle('blast', w.skill === 'blast'); a.textContent = w.skill ? skillText() : w.kind === 'melee' ? '' : reloadEnd ? '재장전' : ammo[me.w]; if (!reloadEnd && w.kind === 'gun') { const s = document.createElement('small'); s.textContent = ' / ' + w.mag; a.append(s); }
+      slotKey = key; const a = $('ammo'), w = W(); a.classList.toggle('skill', !!w.skill); a.classList.toggle('blast', w.skill === 'blast'); a.classList.toggle('world', w.skill === 'world'); a.textContent = w.skill ? skillText() : w.kind === 'melee' ? '' : reloadEnd ? '재장전' : ammo[me.w]; if (!reloadEnd && w.kind === 'gun') { const s = document.createElement('small'); s.textContent = ' / ' + w.mag; a.append(s); }
       $('slots').replaceChildren(...slots().map((x, i) => { const s = document.createElement('span'); s.dataset.w = x; s.textContent = `${touch ? '' : i + 1 + ' '}${WEAPONS[x].name}${WEAPONS[x].kind === 'nade' ? ' ' + ammo[x] + (nadeUntil > t ? `  충전 ${Math.ceil(nadeUntil - t)}초` : '') : ''}`; if (x === me.w) s.className = 'on'; return s; }));
     }
     const s = Math.ceil(snap.left ?? 0), clk = `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`, mine = roster.get(me.id);
@@ -471,7 +523,7 @@ function drawShop() {
     st('피해', w.pellets > 1 ? `${w.dmg}×${w.pellets}` : w.dmg, w.dmg * w.pellets / (w.kind === 'nade' ? 160 : 115));
     if (w.kind === 'gun') { st('연사', `${Math.round(60 / w.rate)}/분`, .07 / w.rate); st('탄창', w.mag, w.mag / 50); } else if (w.kind === 'melee') { st('길이', w.range + 'm', w.range / 3.2); st('속도', (1 / w.rate).toFixed(1) + '/초', .25 / w.rate); } else { st('범위', w.range + 'm', w.range / 8); st('개수', w.mag, w.mag / 3); st('충전', w.reload + '초', w.reload / 60); }
     const act = el('div', 'act'), btn = (x, f, dis, cls) => { const b = el('button', cls, x); b.type = 'button'; b.disabled = !!dis; b.onclick = f; act.append(b); };
-    if (!own) btn(prof.iron >= w.price ? `철 ${w.price.toLocaleString()}로 사기` : `철 ${w.price.toLocaleString()} (${(w.price - prof.iron).toLocaleString()} 부족)`, () => send({ t: 'buy', w: w.i }), prof.iron < w.price, 'buy');
+    const bar = w.only && roster.get(me.id)?.name !== w.only; if (bar) btn(`닉네임이 ${w.only}일 때만`, () => {}, true); else if (!own) btn(prof.iron >= w.price ? `철 ${w.price.toLocaleString()}로 사기` : `철 ${w.price.toLocaleString()} (${(w.price - prof.iron).toLocaleString()} 부족)`, () => send({ t: 'buy', w: w.i }), prof.iron < w.price, 'buy');
     else btn(at >= 0 ? '장착 중' : '장착', () => send({ t: 'equip', w: w.i }), at >= 0);
     const h = el('h3', '', w.name); if (w.cls) h.append(el('small', '', w.cls)); c.append(img, h, el('p', '', w.desc), stats, act); return c;
   })); $('goods').scrollTop = y;
@@ -482,7 +534,7 @@ $('shopclose').onclick = $('partyclose').onclick = () => closeShop(true);
 // ---------- 스킨과 케이스 ----------
 let skinW = -1;
 function drawSkins(el) {
-  const have = prof.owned.filter(w => WEAPONS[w].kind !== 'nade'); if (!have.includes(skinW)) skinW = prof.load[0];
+  const have = prof.owned.filter(w => WEAPONS[w].kind !== 'nade' && !WEAPONS[w].only); if (!have.includes(skinW)) skinW = prof.load[0];
   const chips = el('div', 'chips'), y = $('goods').scrollTop;
   for (const w of have) { const b = el('button', '', WEAPONS[w].name); b.type = 'button'; b.setAttribute('aria-pressed', w === skinW); b.onclick = () => { skinW = w; drawShop(); }; chips.append(b); }
   const card = (s, i) => {
@@ -580,7 +632,7 @@ addEventListener('keydown', e => {
   keys[ARROW[e.code] ?? e.code] = true;
   if (e.repeat) return;
   if (e.code === 'KeyC') me.wantSlide = .4;
-  if (e.code === 'KeyF') useSkill(true); else if (e.code === 'KeyR') reload(); else if (e.code === 'KeyP') openParty(); else if (e.code.startsWith('Digit')) setWeapon(slots()[+e.code[5] - 1]);
+  if (e.code === 'KeyV') toggleMirror(); if (e.code === 'KeyF') useSkill(true); else if (e.code === 'KeyR') reload(); else if (e.code === 'KeyP') openParty(); else if (e.code.startsWith('Digit')) setWeapon(slots()[+e.code[5] - 1]);
   else if (room === 'lobby' && (e.code === 'KeyB' || (e.code === 'KeyE' && nearShop()))) openShop();
   else if (e.code === 'Tab' && !ended) { $('board').hidden = false; drawBoard('점수판'); }
   else if (e.code === 'Enter') { release(); $('say').hidden = false; $('say').focus(); }
@@ -601,7 +653,7 @@ function startTouch() {
     baim: [() => { if (W().skill) { useSkill(); return; } mouseR = !mouseR; $('baim').classList.toggle('on', mouseR); }],
     bjump: [() => { keys.Space = true; }, () => { keys.Space = false; }],
     bslide: [() => { keys.KeyC = true; me.wantSlide = .4; }, () => { keys.KeyC = false; }],
-    bload: [reload], bshop: [openShop], bparty: [openParty],
+    bload: [reload], bshop: [openShop], bview: [toggleMirror], bparty: [openParty],
     bboard: [() => { if (!ended) { $('board').hidden = !$('board').hidden; if (!$('board').hidden) drawBoard('점수판'); } }],
     bchat: [() => { if (typing()) { endChat(true); return; } release(); $('say').hidden = false; $('say').focus(); text('bchat', '전송'); }],
     bmenu: [() => { freeLook = false; release(); $('pause').hidden = false; }]
@@ -660,7 +712,7 @@ function frame() {
     const n = Math.max(1, Math.ceil(dt / .012)); for (let i = 0; i < n; i++) physics(dt / n);
     shoot(); me.stepOff *= Math.exp(-dt * 14); drawGun(dt, t);
     cam.position.set(me.pos.x, me.pos.y + (me.alive ? 1.62 - me.low * .5 : .5) - me.stepOff, me.pos.z); cam.rotation.set(me.pitch, me.yaw, me.alive ? (me.slide > 0 ? .05 * me.low : 0) : .5); shake *= Math.exp(-dt * 5); if (shake > .01) { cam.rotation.x += (Math.random() - .5) * shake * .07; cam.rotation.z += (Math.random() - .5) * shake * .07; }
-    if (clock !== null) moveAvatars(dt); hud(t);
+    if (clock !== null) moveAvatars(dt); moveSelf(dt); moveCuts(); hud(t);
   } else { cam.position.set(Math.sin(t * .15) * 3 - 5, 3.4, 11); cam.lookAt(-3.5, 2, -6);  muzzle.visible = false; }
   if (inviteUntil > 0 && t > inviteUntil) { inviteUntil = 0; $('invite').hidden = true; } animateSkins(t);
   drawPads(t); moveFx(dt); moveNades(dt);
@@ -668,4 +720,4 @@ function frame() {
   renderer.clear(); renderer.render(scene, cam); renderer.clearDepth(); renderer.render(gunScene, gunCam);
 }
 frame();
-if (location.hash.startsWith('#debug')) window.dbg = { me, net, joy, get touch() { return touchOn; }, get mouse() { return [mouseL, mouseR]; }, openShop, openParty, openCase, answer, useSkill, scene, gunScene, setTab(k) { tab = k; drawShop(); }, get party() { return party; }, get nadeLeft() { return nadeUntil - now(); }, get prof() { return prof; }, get kind() { return kind; }, get W() { return WEAPONS; }, slots, keys, avatars, renderer, send, get room() { return room; }, get snap() { return snap; }, get roster() { return roster; }, get ammo() { return ammo; }, set fire(v) { mouseL = v; fired = false; }, set aim(v) { mouseR = v; }, setWeapon, get clock() { return clock; }, now };
+if (location.hash.startsWith('#debug')) window.dbg = { me, net, toggleMirror, cuts, get selfA() { return selfA; }, joy, get touch() { return touchOn; }, get mouse() { return [mouseL, mouseR]; }, openShop, openParty, openCase, answer, useSkill, scene, gunScene, setTab(k) { tab = k; drawShop(); }, get party() { return party; }, get nadeLeft() { return nadeUntil - now(); }, get prof() { return prof; }, get kind() { return kind; }, get W() { return WEAPONS; }, slots, keys, avatars, renderer, send, get room() { return room; }, get snap() { return snap; }, get roster() { return roster; }, get ammo() { return ammo; }, set fire(v) { mouseL = v; fired = false; }, set aim(v) { mouseR = v; }, setWeapon, get clock() { return clock; }, now };

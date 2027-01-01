@@ -179,6 +179,8 @@ body:not(.match) .fight,.match .calm{display:none}
 #ammo.skill{font-size:26px;color:#9df6ff}.touch #ammo.skill{font-size:18px}#pad #baim.skill{background:rgba(60,190,215,.75)}
 #ammo.world{color:#fff}#pad #baim.world.skill{background:#f1f1ec;color:#111}#pad [hidden]{display:none}
 .cine #banner{top:66%}.cine #cross,.cine #gun,.cine #life{visibility:hidden}
+.sukuna #ammo .g0{--g:#ff5a6a}.sukuna #ammo .g2{--g:#ff9a30}.sukuna #ammo .g3{--g:#ff3040}
+.match.gojo.sukuna #pad #bred{display:none}.sukuna #pad #bblue{background:rgba(190,24,44,.85)}.sukuna #pad #bdom{background:rgba(70,4,14,.92)}.sukuna #pad #baim.skill{background:rgba(225,95,15,.9)!important}
 #whiteout{position:absolute;inset:0;background:#eaf6ff;opacity:0;pointer-events:none}
 #ammo.four{display:flex;gap:6px;justify-content:flex-end;font-size:15px}#ammo.four span{padding:6px 10px;background:rgba(20,25,23,.7);color:#fff;border-bottom:3px solid var(--g)}#ammo.four b{margin-right:6px;color:var(--g)}#ammo.four .wait{opacity:.55}
 #ammo .g0{--g:#4fa8ff}#ammo .g1{--g:#ff6a55}#ammo .g2{--g:#c58bff}#ammo .g3{--g:#dff1ff}

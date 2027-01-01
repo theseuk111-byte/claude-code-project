@@ -18,7 +18,7 @@ export const WEAPONS = [
   G({ name: '마체테', kind: 'melee', model: 'machete', price: 400, dmg: 75, rate: .5, range: 2.7, desc: '더 길고 더 아픈 칼' }),
   G({ name: '카타나', kind: 'melee', model: 'katana', cls: '반사 스킬', skill: 'parry', price: 1200, dmg: 100, rate: .55, range: 3.2, desc: '한 번 베면 처치. 우클릭하면 1초 동안 총알 반사' }),
   G({ name: '고폭 수류탄', kind: 'nade', model: 'bignade', price: 500, dmg: 160, rate: .8, mag: 3, reload: 40, range: 8, desc: '3개. 더 큰 폭발, 40초마다 충전' }),
-  G({ name: '무한한 검', kind: 'melee', model: 'infinity', cls: '보라 구슬', orb: 60, price: 3000, dmg: 100, rate: .5, range: 3.2, desc: '안대를 두른 검. 한 번 베면 처치. 벨 때 가끔 보라색 구슬이 날아가 60 피해' })
+  G({ name: '무한한 검', kind: 'melee', model: 'infinity', cls: '거대 구슬 스킬', skill: 'blast', orb: 60, blast: 100, price: 3000, dmg: 100, rate: .5, range: 3.2, desc: '안대를 두른 검. 한 번 베면 처치. 우클릭하면 5초마다 엄청 큰 보라색 구슬이 날아가 100 피해. 벨 때 가끔 작은 구슬도 발사' })
 ];
 // ---- 스킨: 역시 맨 끝에만 추가 ----
 const SKINS = [['sand', '모래 위장', 0], ['forest', '숲 위장', 0], ['snow', '눈 위장', 0], ['stripe', '파란 줄무늬', 0], ['diag', '주황 사선', 0], ['hex', '벌집', 1], ['check', '체크무늬', 1], ['city', '도시 위장', 1], ['bolt', '붉은 번개', 1], ['wave', '파도', 2], ['tiger', '호랑이', 2], ['grid', '네온 격자', 2], ['sakura', '벚꽃', 2], ['lava', '용암', 3], ['ice', '얼음 결정', 3], ['galaxy', '은하수', 3], ['gold', '순금', 4], ['rainbow', '무지개', 4],
@@ -38,6 +38,7 @@ const READY_TIME = 3, ROUND_TIME = 90, ROUND_GAP = 3.5, ROUNDS = 5, FFA_KILLS = 
 export const MAX_HUMANS = 8;
 const PARTY_MAX = 4, INVITE_TIME = 30, REWIND = .8;
 const ORB_CHANCE = .3, ORB_SPEED = 16, ORB_LIFE = 1.8, ORB_SIZE = .45;  // 무한한 검의 보라 구슬: 나올 확률, 속도(초당 m), 날아가는 시간, 크기
+const BLAST_SPEED = 13, BLAST_LIFE = 2.8, BLAST_SIZE = 2;  // 무한한 검의 스킬: 엄청 큰 구슬
 const PARRY_TIME = 1, PARRY_COOL = 5;  // 카타나 반사: 지속 시간, 다시 쓰기까지 (초)
 // 철 보상과 봇 능력: [쉬움, 보통, 어려움], 보상의 마지막은 실제 플레이어 상대
 const IRON_KILL = [10, 20, 30, 40], IRON_ROUND = [25, 50, 80, 80], IRON_WIN = [75, 150, 250, 250];
@@ -168,7 +169,7 @@ export class Game {
       case 's': return this.state(e, m, now);
       case 'f': return this.fire(e, m, now);
       case 'r': return this.startReload(e, now);
-      case 'k': return this.parry(e, now);
+      case 'k': return W[e.w].skill === 'blast' ? this.blast(e, now) : this.parry(e, now);
       case 'buy': return this.buy(e, m.w);
       case 'equip': return this.equip(e, m.w);
       case 'case': return this.openCase(e, m.c);
@@ -301,6 +302,12 @@ export class Game {
   // 카타나 스킬: 켜져 있는 동안 날아온 총알이 쏜 사람에게 돌아간다
   parry(e, now) { if (!e.room.live || !e.alive || W[e.w].skill !== 'parry' || now < e.parryAt - .15) return; e.parryUntil = now + PARRY_TIME + .2;  // 인터넷 지연만큼 조금 넉넉하게
      e.parryAt = now + PARRY_COOL; e.protectUntil = 0; this.cast(e.room, { t: 'parry', id: e.id }); }
+  // 무한한 검 스킬: 엄청 큰 구슬. 여러 명을 한 번씩 때리며 지나가고 벽에 닿으면 터진다
+  blast(e, now) {
+    const r = e.room, w = W[e.w]; if (!r.live || !e.alive || now < e.parryAt - .15) return; e.parryAt = now + PARRY_COOL; e.protectUntil = 0;
+    const c = Math.cos(e.pitch), v = V(-Math.sin(e.yaw) * c * BLAST_SPEED, Math.sin(e.pitch) * BLAST_SPEED, -Math.cos(e.yaw) * c * BLAST_SPEED);
+    r.nades.push({ id: this.nextId++, orb: w.blast, big: true, hits: new Set(), born: now, w: e.w, by: e, p: copy(e.eye), v, at: now + BLAST_LIFE }); this.cast(r, { t: 'blast', id: e.id, p: arr(e.eye, 2) });
+  }
   parrying(e, now) { return e.alive && now < e.parryUntil && W[e.w].skill === 'parry'; }
   cool(e, w, now) { e.nextFire = Math.max(e.nextFire, now - .1) + w.rate; e.protectUntil = 0; }
   slash(e, o, d, now, at) {
@@ -320,13 +327,14 @@ export class Game {
   }
   // 보라 구슬: 곧게 날아가다 처음 닿은 상대를 때리고 터진다. 카타나로 반사하면 주인이 바뀌어 되돌아간다
   tickOrb(r, n, now, dt) {
-    const h = dt / 4, pop = () => { drop(r.nades, n); this.cast(r, { t: 'pop', p: arr(n.p, 2) }); };
+    const h = dt / 4, pop = () => { drop(r.nades, n); this.cast(r, { t: 'pop', p: arr(n.p, 2), big: n.big ? 1 : 0 }); }, size = n.big ? Math.min(BLAST_SIZE, .5 + (now - n.born) * 5) : ORB_SIZE, speed = n.big ? BLAST_SPEED : ORB_SPEED;
     for (let s = 0; s < 4; s++) {
       n.p = add(n.p, mul(n.v, h)); if (now >= n.at || n.p.y < .05 || r.map.inside(n.p.x, n.p.y, n.p.z, .1)) return pop();
       for (const t of r.ents) {
-        if (!foe(r, n.by, t)) continue;
-        const c = V(t.p.x, Math.max(t.p.y + .3, Math.min(t.p.y + (t.low ? 1.1 : 1.6), n.p.y)), t.p.z); if (len(sub(c, n.p)) > ORB_SIZE + .4) continue;
-        if (this.parrying(t, now)) { this.cast(r, { t: 'deflect', id: t.id, to: arr(add(n.by.p, V(0, 1.1, 0)), 1), w: n.w, at: [arr(n.p, 1)] }); const a = sub(add(n.by.p, V(0, 1.1, 0)), n.p); n.v = mul(a, ORB_SPEED / Math.max(.1, len(a))); n.by = t; n.at = now + ORB_LIFE; return; }
+        if (!foe(r, n.by, t) || n.hits?.has(t)) continue;
+        const c = V(t.p.x, Math.max(t.p.y + .3, Math.min(t.p.y + (t.low ? 1.1 : 1.6), n.p.y)), t.p.z); if (len(sub(c, n.p)) > size + .4 || (n.big && !r.map.sees(n.p, c))) continue;  // 큰 구슬도 벽 너머는 못 때린다
+        if (this.parrying(t, now)) { this.cast(r, { t: 'deflect', id: t.id, to: arr(add(n.by.p, V(0, 1.1, 0)), 1), w: n.w, at: [arr(n.p, 1)] }); const a = sub(add(n.by.p, V(0, 1.1, 0)), n.p); n.v = mul(a, speed / Math.max(.1, len(a))); n.by = t; n.at = now + (n.big ? BLAST_LIFE : ORB_LIFE); n.hits?.clear(); return; }
+        if (n.big) { n.hits.add(t); this.hurt(n.by, t, n.orb, false, n.w, now); if (!r.live) return; continue; }
         pop(); this.hurt(n.by, t, n.orb, false, n.w, now); return;
       }
     }
@@ -404,7 +412,7 @@ export class Game {
       if (r.dirty) this.sendRoster(r);
       const ps = r.ents.map(e => [e.id, ...arr(e.p, 2), R(e.yaw, 2), R(e.pitch, 2), e.w, e.hp, e.alive ? 1 : 0, now < e.protectUntil ? 1 : 0, e.low ? 1 : 0]);
       if (r.lobby) this.cast(r, { t: 'snap', now: R(now), ps, pads: this.pads.map(p => [p.n, p.mode.min, p.goAt < 0 ? -1 : R(Math.max(0, p.goAt - now), 1), p.room ? p.room.state : 'idle', p.room ? p.room.humans : 0]) });
-      else this.cast(r, { t: 'snap', now: R(now), ps, left: R(Math.max(0, (r.duel && r.state === 'play' ? r.phaseEnd : r.endAt) - now), 1), state: r.state, phase: r.phase, round: r.round, score: [...r.score], packs: r.packAt.map(a => now >= a ? 1 : 0), nades: r.nades.map(n => [n.id, ...arr(n.p, 2), n.orb ? 1 : 0]) });
+      else this.cast(r, { t: 'snap', now: R(now), ps, left: R(Math.max(0, (r.duel && r.state === 'play' ? r.phaseEnd : r.endAt) - now), 1), state: r.state, phase: r.phase, round: r.round, score: [...r.score], packs: r.packAt.map(a => now >= a ? 1 : 0), nades: r.nades.map(n => [n.id, ...arr(n.p, 2), n.big ? 2 : n.orb ? 1 : 0]) });
     }
   }
   sendRoster(r) { r.dirty = false; this.cast(r, { t: 'roster', ps: r.ents.map(e => ({ id: e.id, name: e.name, color: e.color, team: e.team, k: e.k, d: e.d, rw: e.rw, bot: e.bot, skin: e.prof ? Object.fromEntries(e.prof.skin.map((s, i) => [i, s]).filter(([, s]) => s >= 0)) : {}, party: e.party ? e.party[0].id : 0 })) }); }

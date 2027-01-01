@@ -137,22 +137,86 @@ export function buildAvatar() {
   const visor = new THREE.MeshStandardMaterial({ color: '#0e1514', roughness: .15, metalness: .7 });
   const box = (p, sx, sy, sz, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
   box(root, .52, .5, .3, 0, 1.1, 0, suit); box(root, .56, .3, .36, 0, 1.16, 0, dark); box(root, .46, .14, .28, 0, .79, 0, dark);
-  box(root, .32, .38, .16, 0, 1.14, .24, suit);
+  const pack = box(root, .32, .38, .16, 0, 1.14, .24, suit);
   const head = new THREE.Group(); head.position.y = 1.4; root.add(head);
   box(head, .36, .36, .38, 0, .22, 0, suit); box(head, .3, .14, .06, 0, .23, -.18, visor); box(head, .4, .06, .42, 0, .4, 0, dark);
   const legs = [-1, 1].map(s => { const l = new THREE.Group(); l.position.set(s * .13, .76, 0); box(l, .19, .5, .22, 0, -.25, 0, suit); box(l, .21, .26, .3, 0, -.63, -.03, dark); root.add(l); return l; });
   const arms = new THREE.Group(); arms.position.y = 1.28; root.add(arms);
   const ra = box(arms, .14, .14, .5, .3, -.05, -.2, suit), la = box(arms, .14, .14, .58, -.18, -.08, -.28, suit); ra.rotation.y = .25; la.rotation.y = -.55;
   const tag = sign(2, .5); tag.position.y = 2.2; root.add(tag);
-  return { root, suit, dark, visor, head, legs, arms, guns: {}, tag, buf: [], phase: 0, fall: 0, last: new THREE.Vector3() };
+  return { root, suit, dark, visor, pack, ra, la, head, legs, arms, guns: {}, tag, buf: [], phase: 0, fall: 0, last: new THREE.Vector3() };
 }
 
 // 마허라 변신: 온몸이 하얘지고 머리 위 황금 바퀴, 눈가의 날개, 찢어진 검은 반바지가 생긴다
-export function setForm(a, on) {
-  if (!on && !a.form) return; if (!a.form) a.form = buildForm(a);
-  const f = a.form; f.on = on; for (const p of f.parts) p.visible = on; a.tag.position.y = on ? 2.75 : 2.2;
+// kind: 0 보통, 1 마허라, 2 고죠
+export function setForm(a, kind) {
+  a.forms ??= {}; if (!kind && !a.form) return;
+  for (const k in a.forms) { a.forms[k].on = false; for (const p of a.forms[k].parts) p.visible = false; } a.pack.visible = kind !== 2; restArms(a);
+  if (kind === 2) {
+    const f = a.form = a.forms[2] ??= buildGojo(a); f.on = true; for (const p of f.parts) p.visible = true; a.tag.position.y = 2.42; openEyes(f, false);
+    a.suit.color.set('#39437a'); a.suit.emissive.set('#10152c'); a.dark.color.set('#2a3260'); a.dark.emissive.set('#080a16'); a.visor.color.set('#f2cdb2'); a.visor.metalness = 0; a.visor.roughness = .7; a.visor.emissive.set('#000000'); return;
+  }
+  const on = !!kind; if (on) a.form = a.forms[1] ??= buildForm(a); else a.form = null;
+  if (on) { a.form.on = true; for (const p of a.form.parts) p.visible = true; } a.tag.position.y = on ? 2.75 : 2.2;
   a.dark.color.set(on ? '#dcdcd8' : '#2c3331'); a.visor.color.set(on ? '#f4f4f0' : '#0e1514'); a.visor.metalness = on ? 0 : .7; a.visor.roughness = on ? .7 : .15; a.dark.emissive.set(on ? '#3c3c40' : '#000000'); a.visor.emissive.set(on ? '#46464a' : '#000000'); if (on) { a.suit.color.set('#f4f4f0'); a.suit.emissive.set('#46464a'); }
 }
+function restArms(a) { a.ra.position.set(.3, -.05, -.2); a.ra.rotation.set(0, .25, 0); a.la.position.set(-.18, -.08, -.28); a.la.rotation.set(0, -.55, 0); }
+// 고죠: 뾰족하게 선 흰 머리와 검은 안대, 깃을 세운 남색 교복. 기술을 쓸 때는 안대를 벗고 머리가 내려온다
+function buildGojo(a) {
+  const std = (color, glow = '#000000', rough = .75) => new THREE.MeshStandardMaterial({ color, emissive: glow, roughness: rough }), skin = std('#f6d3ba', '#3a2a22'), hair = std('#f7f9ff', '#55586a', .6), shade = std('#cfd6ea', '#3a3e50', .6), black = std('#121218'), navy = std('#39437a', '#10152c'), seam = std('#1a2042');
+  const parts = [], B = (x, y, z) => new THREE.BoxGeometry(x, y, z), put = (p, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }, group = (p, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); parts.push(g); return g; };
+  const lock = (g, x, y, z, dx, dy, dz, l, r, m = hair) => { const o = put(g, new THREE.ConeGeometry(r, l, 5), m, x + dx * l / 2, y + dy * l / 2, z + dz * l / 2); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx, dy, dz).normalize()); return o; };
+  const face = group(a.head); put(face, B(.37, .35, .43), skin, 0, .205, 0); put(face, B(.03, .05, .03), skin, 0, .19, -.225); put(face, B(.09, .012, .01), std('#b0705f'), .012, .105, -.217); for (const k of [-1, 1]) put(face, B(.04, .08, .07), skin, k * .185, .2, .02);
+  put(face, B(.4, .15, .46), hair, 0, .415, .012); put(face, B(.38, .2, .12), hair, 0, .27, .19);
+  const up = group(a.head), down = group(a.head), mask = group(a.head), eyes = group(a.head);
+  for (let i = 0; i < 26; i++) { const q = i * 2.4, s = Math.sqrt((i + .5) / 26), x = Math.cos(q) * s * .18, z = Math.sin(q) * s * .2; lock(up, x, .45, z, x * 2.3, 1, z * 1.6 + .12, .2 + (1 - s) * .12 + (i % 3) * .025, .062, i % 4 ? hair : shade); }
+  put(mask, B(.395, .115, .455), black, 0, .262, 0);
+  for (let i = 0; i < 7; i++) { const x = -.165 + i * .055; lock(down, x, .46, -.205, (i - 3) * .06 + .12, -1, -.16, .2 + (i % 3) * .045, .05, i % 3 ? hair : shade); } for (const k of [-1, 1]) for (let i = 0; i < 4; i++) lock(down, k * .185, .45, -.15 + i * .1, k * .22, -1, 0, .24, .055, i % 2 ? shade : hair);
+  for (let i = 0; i < 16; i++) { const q = i * 2.4, s = Math.sqrt((i + .5) / 16), x = Math.cos(q) * s * .17, z = Math.sin(q) * s * .2; lock(down, x, .46, z, x * 5, .55, z * 4, .13, .06, i % 4 ? hair : shade); }
+  for (const k of [-1, 1]) { put(eyes, B(.085, .045, .01), std('#ffffff', '#9aa0a8'), k * .083, .232, -.217); put(eyes, B(.042, .045, .012), new THREE.MeshBasicMaterial({ color: '#35b8ff' }), k * .08, .232, -.219); put(eyes, B(.016, .02, .014), new THREE.MeshBasicMaterial({ color: '#e8fbff' }), k * .08, .234, -.22); const b = put(eyes, B(.09, .014, .012), shade, k * .083, .278, -.219); b.rotation.z = k * .16; }
+  const body = group(a.root); put(body, B(.34, .15, .32), navy, 0, 1.44, .01); put(body, B(.36, .03, .34), seam, 0, 1.515, .01); put(body, B(.575, .2, .37), navy, 0, .83, 0); put(body, B(.575, .44, .37), navy, 0, 1.13, 0); put(body, B(.014, .66, .01), seam, .05, 1.1, -.188); put(body, B(.58, .016, .375), seam, 0, .74, 0);
+  // 손: 팔 끝에 붙는다. 영역전개 때는 검지와 중지를 꼰다
+  const hand = (arm, len) => { const g = group(arm, 0, 0, -len / 2); put(g, B(.15, .15, .03), seam, 0, 0, .02); put(g, B(.12, .12, .12), skin, 0, 0, -.06); return g; }; hand(a.ra, .5); hand(a.la, .58);
+  const sign = group(a.ra, 0, 0, -.37); for (const k of [-1, 1]) { const o = put(sign, B(.032, .032, .2), skin, k * .012, k * .018, -.08); o.rotation.y = k * .2; }
+  const orbs = [0, 1, 2].map(n => { const o = buildEnergy(n); a.root.add(o); parts.push(o); return o; });
+  return { kind: 2, parts, up, down, mask, eyes, sign, orbs, on: true };
+}
+function openEyes(f, on) { f.up.visible = f.mask.visible = !on; f.down.visible = f.eyes.visible = on; f.sign.visible = false; for (const o of f.orbs) o.visible = false; }
+function liveGojo(a, t, dt) {
+  const f = a.form, c = a.cast && t < a.cast.until + .5 ? a.cast : null, open = !!c && c.n > 1 || t < (a.openUntil ?? 0); openEyes(f, open); restArms(a);
+  const punch = Math.sin((a.swing ?? 0) * Math.PI); (a.side > 0 ? a.la : a.ra).position.z -= punch * .32; if (!c) return;
+  const q = (t - c.at) / Math.max(.3, c.until - c.at);
+  if (c.n === 3) { a.ra.position.set(.27, .13, -.3); a.ra.rotation.set(1.45, 0, .12); a.la.position.set(-.2, -.12, -.25); a.la.rotation.set(.5, -.9, 0); f.sign.visible = true; a.arms.rotation.x = 0; }
+  else if (c.n === 2) {  // 왼쪽에 아오, 오른쪽에 아카. 가운데서 만나 무라사키가 된다
+    const k = mergeAt(q), x = .95 * (1 - k); a.arms.rotation.x = .1; a.ra.rotation.y = -.9 * (1 - k) + .3 * k; a.la.rotation.y = .9 * (1 - k) - .3 * k; a.ra.position.x = .36; a.la.position.x = -.36;
+    f.orbs[0].visible = f.orbs[1].visible = q < .8; f.orbs[2].visible = q >= .72 && q < 1; const s = .26 * Math.min(1, q * 3); f.orbs[0].position.set(-x, 1.35, -.75); f.orbs[1].position.set(x, 1.35, -.75); f.orbs[2].position.set(0, 1.35, -.85); f.orbs[0].scale.setScalar(s); f.orbs[1].scale.setScalar(s); f.orbs[2].scale.setScalar(.2 + Math.max(0, q - .72) * 1.9); for (const o of f.orbs) spinEnergy(o, dt);
+  } else if (q < 1.2) { const o = c.n ? a.ra : a.la; o.position.z -= .2; o.rotation.y = 0; a.arms.rotation.x += .1; }
+}
+export const mergeAt = q => { const k = Math.max(0, Math.min(1, (q - .35) / .4)); return k * k * (3 - 2 * k); };
+// 기술 구슬: 0 아오(파랑), 1 아카(빨강), 2 무라사키(보라). 반지름 1
+export function buildEnergy(n) {
+  const [core, mid, out, ring] = [['#d9f3ff', '#1266ff', '#0a37d8', '#58b8ff'], ['#ffe3d6', '#ff2414', '#c8000c', '#ff8a5c'], ['#5412b4', '#5a18c0', '#3a0c90', '#a884ff']][n], g = new THREE.Group(), add = (geo, color, opacity, s, solid) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: !solid, opacity, depthWrite: !!solid, blending: solid ? THREE.NormalBlending : THREE.AdditiveBlending, side: THREE.DoubleSide })); m.scale.setScalar(s); g.add(m); return m; };
+  const ball = new THREE.SphereGeometry(1, 24, 16), hoop = new THREE.TorusGeometry(1, .025, 6, 40); add(ball, core, 1, n === 2 ? .66 : .42, true); add(ball, mid, .55, n === 2 ? .8 : .66); add(ball, out, .35, 1);
+  const spin = [[1.2, 0, .95], [.3, 1.1, 1.08], [-.8, .6, .85]].map(([x, y, s]) => { const o = add(hoop, ring, .7, s); o.rotation.set(x, y, 0); return o; }); g.userData.spin = spin; return g;
+}
+export function spinEnergy(g, dt) { g.userData.spin.forEach((o, i) => { o.rotation.x += dt * (5 + i * 2); o.rotation.y += dt * (7 - i * 3); }); }
+// 무량공처: 별과 빛줄기가 도는 우주. 안에서도 밖에서도 보이는 큰 공
+export function buildVoid(r) {
+  const g = new THREE.Group(), map = tex(1024, (c, s) => {
+    c.fillStyle = '#03030a'; c.fillRect(0, 0, s, s); c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 46; i++) { const x = Math.random() * s, y = s * (.2 + Math.random() * .6), q = 40 + Math.random() * 130, l = c.createRadialGradient(x, y, 0, x, y, q); l.addColorStop(0, ['rgba(60,90,255,.2)', 'rgba(150,60,230,.17)', 'rgba(40,170,255,.14)'][i % 3]); l.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = l; c.fillRect(x - q, y - q, q * 2, q * 2); }
+    for (let i = 0; i < 1500; i++) { const q = Math.random() ** 3 * 2.4 + .5; c.fillStyle = `rgba(${200 + Math.random() * 55},${215 + Math.random() * 40},255,${.3 + Math.random() * .7})`; c.fillRect(Math.random() * s, Math.random() * s, q, q); }
+    for (const cx of [s * .25, s * .75]) { const cy = s * .6; for (let i = 0; i < 70; i++) { c.strokeStyle = `rgba(${170 + Math.random() * 85},${200 + Math.random() * 55},255,${.1 + Math.random() * .3})`; c.lineWidth = .6 + Math.random() * 2.4; c.beginPath(); const q = 62 + Math.random() ** 2 * 80, b = Math.random() * 7; c.ellipse(cx, cy, q, q * .8, .2, b, b + 1 + Math.random() * 4); c.stroke(); } c.globalCompositeOperation = 'source-over'; c.fillStyle = '#000'; c.beginPath(); c.ellipse(cx, cy, 58, 46, .2, 0, 7); c.fill(); c.globalCompositeOperation = 'lighter'; }
+  });
+  const m = o => new THREE.MeshBasicMaterial({ fog: false, toneMapped: false, transparent: true, side: THREE.DoubleSide, ...o }), ball = new THREE.Mesh(new THREE.SphereGeometry(r, 48, 32), m({ map })), floor = new THREE.Mesh(new THREE.CircleGeometry(r, 48), m({ map, color: '#8a8ab0', opacity: .88, depthWrite: false })); floor.rotation.x = -Math.PI / 2; floor.position.y = .07;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(r, .06, 8, 80), m({ color: '#bfe2ff' })); rim.rotation.x = Math.PI / 2; rim.position.y = .09; g.add(ball, floor, rim);
+  g.userData = { ball, mats: [ball.material, floor.material, rim.material], free() { map.dispose(); for (const o of g.children) { o.geometry.dispose(); o.material.dispose(); } } }; return g;
+}
+// 영역전개 장면의 배경: 검붉은 구름
+export const redSky = () => tex(512, (c, s) => {
+  const l = c.createLinearGradient(0, 0, 0, s); l.addColorStop(0, '#2a0210'); l.addColorStop(.5, '#a3122e'); l.addColorStop(1, '#1c0109'); c.fillStyle = l; c.fillRect(0, 0, s, s);
+  for (let i = 0; i < 170; i++) { const x = Math.random() * s, y = Math.random() * s, q = 20 + Math.random() * 70, g = c.createRadialGradient(x, y, 0, x, y, q); g.addColorStop(0, i % 3 ? 'rgba(18,0,8,.5)' : 'rgba(255,110,110,.3)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - q, y - q, q * 2, q * 2); }
+});
 function buildForm(a) {
   const std = (color, rough = .7, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, side: THREE.DoubleSide }), black = std('#17171a', .95), line = std('#3a3a40', .8), gold = std('#ffc21f', .35, .2), bone = std('#fbfbf7', .55), grey = std('#a9a9ad', .7);
   gold.emissive.set('#6b4300'); bone.emissive.set('#4a4a4c');
@@ -181,11 +245,11 @@ function buildForm(a) {
     for (let i = 0; i < 3; i++) for (const z of [-.118, .118]) { const h = [.17, .09, .22][(i + n + (z > 0 ? 1 : 0)) % 3], o = put(g, new THREE.ConeGeometry(.05, h, 3), black, -.07 + i * .07, -.27 - h / 2, z); o.rotation.x = Math.PI; o.scale.z = .35; }
     for (const x of [-.105, .105]) for (const z of [-.05, .05]) { const h = z > 0 ? .2 : .11, o = put(g, new THREE.ConeGeometry(.055, h, 3), black, x, -.27 - h / 2, z); o.rotation.x = Math.PI; o.scale.x = .35; }
   });
-  return { parts, spin, wings, turn: 0, on: true };
+  return { kind: 1, parts, spin, wings, turn: 0, on: true };
 }
 // 바퀴는 적응할 때마다 한 칸씩 돌고, 날개는 늘 나부낀다
 export function liveForm(a, t, dt) {
-  const f = a.form; if (!f?.on) return; f.spin.rotation.y += (f.turn - f.spin.rotation.y) * Math.min(1, dt * 7);
+  const f = a.form; if (!f?.on) return; if (f.kind === 2) { liveGojo(a, t, dt); return; } f.spin.rotation.y += (f.turn - f.spin.rotation.y) * Math.min(1, dt * 7);
   f.wings.forEach((g, i) => { const k = i ? 1 : -1; g.rotation.set(Math.sin(t * 5 + i) * .07, k * (-.55 + Math.sin(t * 6.5) * .2), k * Math.sin(t * 6.5 + .8) * .1); });
 }
 
@@ -193,6 +257,6 @@ export function liveForm(a, t, dt) {
 export function holdGun(a, w, model, skin) {
   const key = w + '|' + (skin ?? '');
   if (!a.guns[key]) { const g = buildGun(model, skin); g.position.set(.17, 0, -.45); g.traverse(o => { o.castShadow = true; }); a.arms.add(g); a.guns[key] = g; }
-  for (const k in a.guns) a.guns[k].visible = k === key;
+  for (const k in a.guns) a.guns[k].visible = k === key && model !== 'gojo';
   return a.guns[key];
 }

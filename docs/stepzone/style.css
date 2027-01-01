@@ -178,6 +178,13 @@ body:not(.match) .fight,.match .calm{display:none}
 /* 카타나 반사 */
 #ammo.skill{font-size:26px;color:#9df6ff}.touch #ammo.skill{font-size:18px}#pad #baim.skill{background:rgba(60,190,215,.75)}
 #ammo.world{color:#fff}#pad #baim.world.skill{background:#f1f1ec;color:#111}#pad [hidden]{display:none}
+.cine #banner{top:66%}.cine #cross,.cine #gun,.cine #life{visibility:hidden}
+#whiteout{position:absolute;inset:0;background:#eaf6ff;opacity:0;pointer-events:none}
+#ammo.four{display:flex;gap:6px;justify-content:flex-end;font-size:15px}#ammo.four span{padding:6px 10px;background:rgba(20,25,23,.7);color:#fff;border-bottom:3px solid var(--g)}#ammo.four b{margin-right:6px;color:var(--g)}#ammo.four .wait{opacity:.55}
+#ammo .g0{--g:#4fa8ff}#ammo .g1{--g:#ff6a55}#ammo .g2{--g:#c58bff}#ammo .g3{--g:#dff1ff}
+#pad .gj{display:none;width:56px;height:56px;font-size:14px}.match.gojo #pad .gj{display:block}.match.gojo #pad #bload{display:none}#pad .gj.wait{background:rgba(20,25,23,.5)}
+#pad #bblue{right:calc(204px + env(safe-area-inset-right));bottom:62px;background:rgba(30,100,240,.8)}#pad #bred{right:calc(212px + env(safe-area-inset-right));bottom:128px;background:rgba(215,40,25,.8)}#pad #bdom{right:calc(190px + env(safe-area-inset-right));bottom:194px;background:rgba(12,12,40,.9)}#pad #baim{white-space:pre-line;line-height:1.15}
+@media (orientation:portrait){.touch #bblue{bottom:106px!important}.touch #bred{bottom:172px!important}.touch #bdom{bottom:238px!important}}
 #ammo.blast{color:#d9a6ff}#pad #baim.blast.skill{background:rgba(130,50,210,.85)}
 .parry #hud:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 90px 18px rgba(90,230,255,.7)}.parry #cross i{background:#9df6ff}
 .parry #hud:after{animation:parry .25s ease-out}@keyframes parry{from{box-shadow:inset 0 0 220px 90px rgba(140,245,255,.9)}}

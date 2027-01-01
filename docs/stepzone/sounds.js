@@ -20,6 +20,7 @@ export const SOUNDS = {
   knife: { swish: [.4, 1700, 4200, .13] },
   machete: { swish: [.5, 800, 2300, .2] },
   infinity: { swish: [.46, 1900, 5200, .24], ring: [.06, 2300, .6] },
+  gojo: { swish: [.34, 900, 2600, .1], thump: [.45, 150, 60, .09] },
   mahora: { swish: [.6, 700, 3600, .22], thump: [.35, 120, 45, .16], ring: [.05, 1500, .4] },
   katana: { swish: [.42, 2600, 7200, .24], ring: [.07, 3100, .5] },
   nade: { swish: [.22, 500, 1100, .14], mech: [[0, .2, 3300]] },

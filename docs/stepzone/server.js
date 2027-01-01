@@ -20,7 +20,8 @@ export const WEAPONS = [
   G({ name: '고폭 수류탄', kind: 'nade', model: 'bignade', price: 500, dmg: 160, rate: .8, mag: 3, reload: 40, range: 8, desc: '3개. 더 큰 폭발, 40초마다 충전' }),
   G({ name: '무한한 검', kind: 'melee', model: 'infinity', cls: '거대 구슬 스킬', skill: 'blast', orb: 60, blast: 100, price: 3000, dmg: 100, rate: .5, range: 3.2, desc: '안대를 두른 검. 한 번 베면 처치. 우클릭하면 5초마다 엄청 큰 보라색 구슬이 날아가 100 피해. 벨 때 가끔 작은 구슬도 발사' }),
   // only: 이 닉네임만 쓸 수 있다. 장착하면 변신해서 체력이 hp가 되고, 총을 못 쓰는 대신 한 번 맞은 총에 적응한다
-  G({ name: '마허라의 손', kind: 'melee', model: 'mahora', cls: '세계참 스킬', skill: 'world', only: '마허라', hp: 150, price: 5000, dmg: 100, rate: .5, range: 3.2, desc: '닉네임 마허라 전용. 변신해서 체력 150, 한 번 맞은 총에는 적응. 대신 총을 못 쓴다. 우클릭: 15초마다 맵을 가르는 세계참' })
+  G({ name: '마허라의 손', kind: 'melee', model: 'mahora', cls: '세계참 스킬', skill: 'world', only: '마허라', hp: 150, price: 5000, dmg: 100, rate: .5, range: 3.2, desc: '닉네임 마허라 전용. 변신해서 체력 150, 한 번 맞은 총에는 적응. 대신 총을 못 쓴다. 우클릭: 15초마다 맵을 가르는 세계참', adapt: true }),
+  G({ name: '고죠의 주먹', kind: 'melee', model: 'gojo', cls: '무라사키 · 영역전개', skill: 'gojo', only: '고죠', hp: 100, price: 5000, dmg: 50, rate: .32, range: 2.6, desc: '닉네임 고죠 전용. 고죠로 변신해 주먹으로 싸운다. 총은 못 쓴다. 아오는 끌어당기고, 아카는 날려 버리고, 무라사키는 즉사, 영역전개는 상대를 멈춘다' })
 ];
 const form = e => !e.bot && W[e.prof.load[2]].only ? W[e.prof.load[2]] : null, maxHp = e => form(e)?.hp ?? 100, home = e => e.prof.load[form(e) ? 2 : 0], allowed = (e, w) => !W[w].only || W[w].only === e.name;
 // ---- 스킨: 역시 맨 끝에만 추가 ----
@@ -43,6 +44,9 @@ const PARTY_MAX = 4, INVITE_TIME = 30, REWIND = .8;
 const ORB_CHANCE = .3, ORB_SPEED = 16, ORB_LIFE = 1.8, ORB_SIZE = .45;  // 무한한 검의 보라 구슬: 나올 확률, 속도(초당 m), 날아가는 시간, 크기
 const BLAST_SPEED = 13, BLAST_LIFE = 2.8, BLAST_SIZE = 2;  // 무한한 검의 스킬: 엄청 큰 구슬
 const CUT_COOL = 15, CUT_WAIT = .45, CUT_SPEED = 40, CUT_WIDE = 1.1, CUT_RANGE = 90;  // 세계참: 다시 쓰기까지, 날아가기 전 뜸, 속도, 좌우 폭, 거리
+// 고죠 기술: [아오, 아카, 무라사키, 영역전개]
+const GOJO_COOL = [6, 6, 15, 30], GOJO_WAIT = [0, 0, 1.15, 1.5], GOJO_NAME = ['아오', '아카', '무라사키', '영역전개'];
+const AO = { speed: 15, fly: .8, life: 1.7, pull: 6.5, force: 9, r: 2.6, dmg: 45 }, AKA = { speed: 28, life: 1.5, r: 3.5, force: 12, dmg: 60 }, MURA = { speed: 24, life: 2.4, r: 1.7, dmg: 150 }, VOID = { r: 11, time: 3.5 };
 const PARRY_TIME = 1, PARRY_COOL = 5;  // 카타나 반사: 지속 시간, 다시 쓰기까지 (초)
 // 철 보상과 봇 능력: [쉬움, 보통, 어려움], 보상의 마지막은 실제 플레이어 상대
 const IRON_KILL = [10, 20, 30, 40], IRON_ROUND = [25, 50, 80, 80], IRON_WIN = [75, 150, 250, 250];
@@ -124,7 +128,7 @@ class Arena {
 
 // ---------- 사람과 봇 ----------
 class Ent {
-  constructor(o) { Object.assign(this, { id: 0, color: 0, w: 0, hp: 100, team: -1, k: 0, d: 0, rw: 0, epoch: 0, skill: 1, name: '', c: null, room: null, prof: null, low: false, party: null, inviter: null, inviteUntil: 0, p: V(0, 0, 0), yaw: 0, pitch: 0, alive: true, respawnAt: 0, protectUntil: 0, reloadUntil: -1, nextFire: 0, parryUntil: 0, parryAt: 0, budget: 5, lastMove: 0, ammo: W.map(w => w.mag), nadeAt: W.map(() => 0), hist: [], target: null, seenAt: 0, thinkAt: 0, burstAt: 0, strafe: 0, strafeAt: 0, path: null, pi: 0, hurtBy: -1, hurtAt: -9, adapt: new Set() }, o); }
+  constructor(o) { Object.assign(this, { id: 0, color: 0, w: 0, hp: 100, team: -1, k: 0, d: 0, rw: 0, epoch: 0, skill: 1, name: '', c: null, room: null, prof: null, low: false, party: null, inviter: null, inviteUntil: 0, p: V(0, 0, 0), yaw: 0, pitch: 0, alive: true, respawnAt: 0, protectUntil: 0, reloadUntil: -1, nextFire: 0, parryUntil: 0, parryAt: 0, budget: 5, lastMove: 0, ammo: W.map(w => w.mag), nadeAt: W.map(() => 0), hist: [], target: null, seenAt: 0, thinkAt: 0, burstAt: 0, strafe: 0, strafeAt: 0, path: null, pi: 0, hurtBy: -1, hurtAt: -9, adapt: new Set(), cools: [0, 0, 0, 0], castUntil: 0, stunUntil: 0, shove: null }, o); }
   get bot() { return !this.c; }
   get eye() { return V(this.p.x, this.p.y + (this.low ? 1.12 : 1.62), this.p.z); }
   at(t) {
@@ -134,7 +138,7 @@ class Ent {
   }
 }
 class Room {
-  constructor(mode, mapName, map) { Object.assign(this, { mode, mapName, map, ents: [], nades: [], cuts: [], state: 'idle', phase: '', endAt: 0, phaseEnd: 0, round: 0, score: [0, 0], packAt: map.packs.map(() => 0), dirty: true }); }
+  constructor(mode, mapName, map) { Object.assign(this, { mode, mapName, map, ents: [], nades: [], cuts: [], casts: [], voids: [], state: 'idle', phase: '', endAt: 0, phaseEnd: 0, round: 0, score: [0, 0], packAt: map.packs.map(() => 0), dirty: true }); }
   get team() { return this.mode.kind === 'team'; }
   get lobby() { return this.mode.kind === 'lobby'; }
   get duel() { return this.mode.kind === 'duel'; }
@@ -173,7 +177,7 @@ export class Game {
       case 's': return this.state(e, m, now);
       case 'f': return this.fire(e, m, now);
       case 'r': return this.startReload(e, now);
-      case 'k': return W[e.w].skill === 'world' ? this.worldCut(e, now) : W[e.w].skill === 'blast' ? this.blast(e, now) : this.parry(e, now);
+      case 'k': if (now < e.stunUntil) return; return W[e.w].skill === 'gojo' ? this.gojo(e, m.n, now) : W[e.w].skill === 'world' ? this.worldCut(e, now) : W[e.w].skill === 'blast' ? this.blast(e, now) : this.parry(e, now);
       case 'buy': return this.buy(e, m.w);
       case 'equip': return this.equip(e, m.w);
       case 'case': return this.openCase(e, m.c);
@@ -230,7 +234,7 @@ export class Game {
     if (!e.alive || m.e !== e.epoch) return;
     const p = vec(m.p); e.budget = Math.min(e.budget + (now - e.lastMove) * 13, 8); e.lastMove = now; e.yaw = num(m.y); e.pitch = num(m.i); e.low = m.c === 1;
     if (m.w !== e.w && m.w >= 0 && e.prof.load.includes(m.w) && !(form(e) && W[m.w].kind === 'gun')) { e.w = m.w; e.reloadUntil = -1; e.nextFire = Math.max(e.nextFire, now + .25); }
-    if (e.room.duel && e.room.phase === 'ready') return;  // 라운드 시작 전에는 제자리
+    if ((e.room.duel && e.room.phase === 'ready') || now < e.stunUntil) return;  // 라운드 시작 전이나 무량공처 안에서는 제자리
     const dist = Math.hypot(p.x - e.p.x, p.z - e.p.z), map = e.room.map;
     if (dist > e.budget || Math.abs(p.x) > map.hx || Math.abs(p.z) > map.hz || p.y < -1 || p.y > 12) { e.epoch++; this.send(e, { t: 'tp', p: arr(e.p), e: e.epoch }); return; }
     e.budget -= dist; e.p = p;
@@ -253,7 +257,7 @@ export class Game {
       let near = 40; for (const o of r.ents) { const d = len(sub(o.p, s)); if (o !== e && o.alive && (!r.team || o.team !== e.team || d < 2)) near = Math.min(near, d); }
       const sc = near + rnd() * 12; if (sc > bs) { bs = sc; best = s; }
     }
-    Object.assign(e, { p: copy(best), yaw: r.lobby ? 0 : Math.atan2(best.x, best.z), pitch: 0, hp: maxHp(e), adapt: new Set(), alive: true, epoch: e.epoch + 1, protectUntil: r.duel ? 0 : now + PROTECT, reloadUntil: -1, nextFire: 0, parryUntil: 0, parryAt: 0, budget: 5, lastMove: now, target: null, path: null, hurtBy: -1, hurtAt: -9, hist: [], low: false });
+    Object.assign(e, { p: copy(best), yaw: r.lobby ? 0 : Math.atan2(best.x, best.z), pitch: 0, hp: maxHp(e), adapt: new Set(), cools: [0, 0, 0, 0], castUntil: 0, stunUntil: 0, shove: null, alive: true, epoch: e.epoch + 1, protectUntil: r.duel ? 0 : now + PROTECT, reloadUntil: -1, nextFire: 0, parryUntil: 0, parryAt: 0, budget: 5, lastMove: now, target: null, path: null, hurtBy: -1, hurtAt: -9, hist: [], low: false });
     if (!e.bot) e.w = home(e); else if (e.gun !== undefined) e.w = e.gun;
     // 수류탄은 죽어도 바로 채워지지 않고 충전 시간을 이어 간다. 1대1은 라운드마다 새로 받는다
     W.forEach((w, i) => { if (w.kind !== 'nade' || r.duel) { e.ammo[i] = w.mag; e.nadeAt[i] = 0; } }); this.sendNades(e);
@@ -280,7 +284,7 @@ export class Game {
   }
 
   // ---------- 라운드 (1대1) ----------
-  startRound(r, now) { r.round++; r.phase = 'ready'; r.phaseEnd = now + READY_TIME; r.nades = []; r.cuts = []; r.dirty = true; for (const e of r.ents) this.spawn(e); }
+  startRound(r, now) { r.round++; r.phase = 'ready'; r.phaseEnd = now + READY_TIME; r.nades = []; r.cuts = []; r.casts = []; r.voids = []; r.dirty = true; for (const e of r.ents) this.spawn(e); }
   endRound(r, win, now) { r.phase = 'over'; r.phaseEnd = now + ROUND_GAP; r.dirty = true; if (win) { win.rw++; this.reward(win, IRON_ROUND[r.mode.skill], '라운드 승리'); } this.cast(r, { t: 'round', win: win ? win.id : -1, n: r.round }); }
   tickRound(r, now) {
     if (now < r.phaseEnd) return;
@@ -297,7 +301,7 @@ export class Game {
   fire(e, m, now) {
     this.endReload(e, now); const w = W[e.w];
     // 인터넷으로 뭉쳐서 도착한 연사도 받아 주되, 전체 발사 속도는 넘지 못하게 한다
-    if (!e.room.live || !e.alive || e.reloadUntil > 0 || m.w !== e.w || e.ammo[e.w] <= 0 || now < e.nextFire - .25) return;
+    if (!e.room.live || !e.alive || now < e.stunUntil || now < e.castUntil || e.reloadUntil > 0 || m.w !== e.w || e.ammo[e.w] <= 0 || now < e.nextFire - .25) return;
     let o = vec(m.o); if (len(sub(o, e.eye)) > 2.5) o = e.eye;
     const dirs = []; for (const d of m.d) { const v = vec(d), l = len(v); if (l > .5 && l < 2 && dirs.length < w.pellets) dirs.push(mul(v, 1 / l)); }
     if (!dirs.length) return; const at = Math.max(now - REWIND, Math.min(now, num(m.at)));
@@ -311,6 +315,58 @@ export class Game {
     const r = e.room, w = W[e.w]; if (!r.live || !e.alive || now < e.parryAt - .15) return; e.parryAt = now + PARRY_COOL; e.protectUntil = 0;
     const c = Math.cos(e.pitch), v = V(-Math.sin(e.yaw) * c * BLAST_SPEED, Math.sin(e.pitch) * BLAST_SPEED, -Math.cos(e.yaw) * c * BLAST_SPEED);
     r.nades.push({ id: this.nextId++, orb: w.blast, big: true, hits: new Set(), born: now, w: e.w, by: e, p: copy(e.eye), v, at: now + BLAST_LIFE }); this.cast(r, { t: 'blast', id: e.id, p: arr(e.eye, 2) });
+  }
+  // ---------- 고죠 ----------
+  gojo(e, n, now) {
+    const r = e.room; if (![0, 1, 2, 3].includes(n) || !r.live || !e.alive || now < e.castUntil || now < e.cools[n] - .15) return;
+    e.cools[n] = now + GOJO_COOL[n]; e.castUntil = now + GOJO_WAIT[n]; e.protectUntil = n === 3 ? e.castUntil : 0;  // 영역전개 연출 동안에는 다치지 않는다
+    if (n < 2) this.spell(e, n, now); else r.casts.push({ by: e, n, at: e.castUntil });
+    this.cast(r, { t: 'gojo', id: e.id, n, p: arr(e.p, 2), cool: GOJO_COOL[n], wait: GOJO_WAIT[n] });
+  }
+  spell(e, n, now) {
+    const c = Math.cos(e.pitch), d = V(-Math.sin(e.yaw) * c, Math.sin(e.pitch), -Math.cos(e.yaw) * c), k = [AO, AKA, MURA][n], far = add(e.eye, mul(d, n === 2 ? 1.6 : .7)), p = n < 2 && e.room.map.inside(far.x, far.y, far.z, .1) ? copy(e.eye) : far;
+    e.room.nades.push({ id: this.nextId++, spell: n, w: e.w, by: e, p, v: mul(d, k.speed), born: now, at: now + k.life, hits: new Set(), tug: 0 });
+  }
+  // 밀거나 끌어당긴다. 사람은 자기 화면에서, 봇은 여기서 움직인다
+  push(t, d, speed, time, now, up = 0) { const l = Math.max(.1, Math.hypot(d.x, d.z)), x = d.x / l * speed, z = d.z / l * speed; if (t.bot) t.shove = { x, z, until: now + time }; else this.send(t, { t: 'push', x: R(x, 2), z: R(z, 2), s: time, up }); }
+  tickSpell(r, n, now, dt) {
+    const h = dt / 4, mid = t => V(t.p.x, t.p.y + (t.low ? .6 : 1), t.p.z), near = t => len(sub(V(t.p.x, Math.max(t.p.y + .2, Math.min(t.p.y + (t.low ? 1.1 : 1.6), n.p.y)), t.p.z), n.p));
+    const burst = k => { drop(r.nades, n); this.cast(r, { t: 'gpop', n: n.spell, p: arr(n.p, 2) }); for (const t of [...r.ents]) if (foe(r, n.by, t) && near(t) < k.r && r.map.sees(n.p, mid(t))) { const d = n.spell ? sub(t.p, n.p) : sub(n.p, t.p); this.push(t, d, k.force, .32, now, n.spell ? 5 : 0); this.hurt(n.by, t, k.dmg, false, n.w, now, GOJO_NAME[n.spell]); if (r.state !== 'play') return; } };
+    if (n.spell === 2) {  // 무라사키: 벽도 지우며 지나간다
+      for (let s = 0; s < 4; s++) {
+        n.p = add(n.p, mul(n.v, h)); n.p.y = Math.max(1.3, n.p.y);
+        for (const t of [...r.ents]) { if (!foe(r, n.by, t) || n.hits.has(t) || near(t) > MURA.r + .35) continue; n.hits.add(t); this.hurt(n.by, t, MURA.dmg, false, n.w, now, GOJO_NAME[2]); if (r.state !== 'play') return; }
+      }
+      if (now >= n.at || Math.abs(n.p.x) > r.map.hx + 3 || Math.abs(n.p.z) > r.map.hz + 3) { drop(r.nades, n); this.cast(r, { t: 'gpop', n: 2, p: arr(n.p, 2) }); } return;
+    }
+    if (n.spell === 1) {  // 아카: 닿으면 터지며 날려 버린다
+      for (let s = 0; s < 4; s++) {
+        const q = add(n.p, mul(n.v, h)); if (now >= n.at || q.y < .1 || r.map.inside(q.x, q.y, q.z, .1)) return burst(AKA); n.p = q;
+        for (const t of r.ents) {
+          if (!foe(r, n.by, t) || near(t) > .8) continue;
+          if (this.parrying(t, now)) { this.cast(r, { t: 'deflect', id: t.id, to: arr(mid(n.by), 1), w: n.w, at: [arr(n.p, 1)] }); const a = sub(mid(n.by), n.p); n.v = mul(a, AKA.speed / Math.max(.1, len(a))); n.by = t; n.at = now + AKA.life; return; }
+          return burst(AKA);
+        }
+      } return;
+    }
+    // 아오: 날아가다 멈춰서 끌어당기고, 마지막에 움푹 터진다
+    if (now >= n.at) return burst(AO); if (now - n.born > AO.fly) n.v = V(0, 0, 0);
+    for (let s = 0; s < 4; s++) { const q = add(n.p, mul(n.v, h)); if (q.y < .6 || r.map.inside(q.x, q.y, q.z, .3)) { n.v = V(0, 0, 0); break; } n.p = q; }
+    if (now >= n.tug) { n.tug = now + .1; for (const t of r.ents) if (foe(r, n.by, t) && near(t) < AO.pull && r.map.sees(n.p, mid(t))) { const d = sub(n.p, t.p), l = Math.hypot(d.x, d.z); if (l > .7) this.push(t, d, Math.min(AO.force, l * 5), .16, now); if (near(t) < .9) n.v = V(0, 0, 0); } }
+  }
+  freeze(t, left, now) { t.stunUntil = now + left; t.parryUntil = 0; this.send(t, { t: 'stun', left: R(left, 2) }); }
+  tickGojo(r, now) {
+    for (const c of [...r.casts]) {
+      if (c.by.alive && r.ents.includes(c.by) && now < c.at) continue; drop(r.casts, c); if (!c.by.alive || !r.ents.includes(c.by) || !r.live) continue;
+      if (c.n === 2) this.spell(c.by, 2, now); else { const v = { by: c.by, p: copy(c.by.p), until: now + VOID.time }; r.voids.push(v); this.cast(r, { t: 'void', id: c.by.id, p: arr(v.p, 2), r: VOID.r, time: VOID.time }); }
+    }
+    // 무량공처: 안에 있는 상대는 영역이 끝날 때까지 아무것도 못 한다
+    for (const v of [...r.voids]) {
+      const over = !v.by.alive || !r.ents.includes(v.by);
+      if (over || now >= v.until) { drop(r.voids, v); if (over) { this.cast(r, { t: 'voidend', id: v.by.id }); for (const t of r.ents) if (now < t.stunUntil) this.freeze(t, 0, now); } continue; }
+      for (const t of r.ents) if (foe(r, v.by, t) && now >= t.protectUntil && t.stunUntil < v.until - .05 && Math.hypot(t.p.x - v.p.x, t.p.z - v.p.z) < VOID.r) this.freeze(t, v.until - now, now);
+    }
+    for (const t of r.ents) if (t.shove) { if (now >= t.shove.until) { t.shove = null; continue; } const s = Math.min(.1, now - (t.shove.last ?? now - .033)); t.shove.last = now; const x = t.p.x + t.shove.x * s, z = t.p.z + t.shove.z * s; if (r.map.clear(x, t.p.z, .4)) t.p.x = x; if (r.map.clear(t.p.x, z, .4)) t.p.z = z; t.path = null; }
   }
   // 마허라 스킬, 세계참: 잠깐 뜸을 들인 뒤 세로로 선 참격이 맵 끝까지 벽도 가르며 지나간다. 닿으면 즉사, 반사할 수 없다
   worldCut(e, now) {
@@ -363,6 +419,7 @@ export class Game {
   }
   tickNades(r, now, dt) {
     for (const n of [...r.nades]) {
+      if (n.spell !== undefined) { this.tickSpell(r, n, now, dt); if (r.state !== 'play') return; continue; }
       if (n.orb) { this.tickOrb(r, n, now, dt); if (r.state !== 'play') return; continue; }      const m = r.map, h = dt / 4, { p, v } = n;
       for (let s = 0; s < 4; s++) {
         v.y -= 16 * h;
@@ -398,18 +455,18 @@ export class Game {
     for (const [v, b] of back) { this.cast(r, { t: 'deflect', id: v.id, to: arr(add(e.p, V(0, 1.1, 0)), 1), w: wi, at: b.at }); this.hurt(v, e, Math.ceil(b.dmg - 1e-9), false, v.w, now); }
     if (e.ammo[wi] <= 0) this.startReload(e, now);
   }
-  hurt(by, v, dmg, head, w, now) {
-    const r = v.room; if (!r.live || now < v.protectUntil || !v.alive) return; const learn = W[w].kind === 'gun' && form(v);
+  hurt(by, v, dmg, head, w, now, how) {
+    const r = v.room; if (!r.live || now < v.protectUntil || !v.alive) return; const learn = W[w].kind === 'gun' && form(v)?.adapt;
     if (learn && v.adapt.has(w)) { this.send(by, { t: 'immune', w, name: v.name }); return; }  // 이미 적응한 총은 통하지 않는다
     v.hp -= dmg; v.hurtBy = by.id; v.hurtAt = now; const kill = v.hp <= 0, self = by === v;
     if (!self) this.send(by, { t: 'hit', dmg, head, kill }); this.send(v, { t: 'hurt', dmg, p: arr(by.p, 1) }); if (!kill) { if (learn) { v.adapt.add(w); this.cast(r, { t: 'adapt', id: v.id, w }); } return; }
     v.hp = 0; v.alive = false; v.d++; v.respawnAt = now + RESPAWN; r.dirty = true;
     if (!self) { by.k++; if (by.room === r) this.reward(by, IRON_KILL[v.bot ? v.skill : 3], head ? '헤드샷' : '처치'); if (r.team) r.score[by.team]++; }
-    this.cast(r, { t: 'kill', k: by.id, v: v.id, w, h: head, wait: RESPAWN });
+    this.cast(r, { t: 'kill', k: by.id, v: v.id, w, h: head, wait: RESPAWN, ...(how && { s: how }) });
     if (r.duel) this.endRound(r, r.ents.find(e => e !== v), now); else if (!self && (r.team ? r.score[by.team] >= TEAM_KILLS : by.k >= FFA_KILLS)) this.end(r, now, null);
   }
   end(r, now, forced) {
-    r.state = 'end'; r.endAt = now + END_TIME; r.dirty = true; r.nades = []; r.cuts = []; let win;
+    r.state = 'end'; r.endAt = now + END_TIME; r.dirty = true; r.nades = []; r.cuts = []; r.casts = []; r.voids = []; let win;
     if (r.team) win = r.score[0] === r.score[1] ? -1 : r.score[0] > r.score[1] ? 0 : 1; else if (forced) win = forced.id;
     else { const s = e => r.duel ? e.rw : e.k, o = [...r.ents].sort((a, b) => s(b) - s(a)); win = o.length > 1 && s(o[0]) === s(o[1]) ? -1 : o[0].id; }
     for (const e of r.ents) if (win >= 0 && (r.team ? e.team === win : e.id === win)) this.reward(e, IRON_WIN[r.mode.skill], '경기 승리');
@@ -425,20 +482,20 @@ export class Game {
         if (r.duel) this.tickRound(r, now);
         for (const e of [...r.ents]) {
           this.endReload(e, now); this.recharge(e, now);
-          if (!e.alive && !r.duel && now >= e.respawnAt) this.spawn(e); else if (e.alive && e.bot && r.live) this.think(e, now, dt);
+          if (!e.alive && !r.duel && now >= e.respawnAt) this.spawn(e); else if (e.alive && e.bot && r.live && now >= e.stunUntil) this.think(e, now, dt);
           if (r.state !== 'play') break; if (e.alive) this.packs(r, e, now);
         }
-        if (r.state === 'play') this.tickNades(r, now, dt); if (r.state === 'play') this.tickCuts(r, now);
+        if (r.state === 'play') this.tickNades(r, now, dt); if (r.state === 'play') this.tickCuts(r, now); if (r.state === 'play') this.tickGojo(r, now);
         if (r.state === 'play' && !r.duel && now >= r.endAt) this.end(r, now, null);
       } else if (r.state === 'end' && now >= r.endAt) { for (const e of r.ents.filter(x => !x.bot)) this.move(e, this.lobby); continue; }
       for (const e of r.ents) { e.hist.push({ t: now, p: copy(e.p) }); if (e.hist.length > 30) e.hist.shift(); }
       if (r.dirty) this.sendRoster(r);
       const ps = r.ents.map(e => [e.id, ...arr(e.p, 2), R(e.yaw, 2), R(e.pitch, 2), e.w, e.hp, e.alive ? 1 : 0, now < e.protectUntil ? 1 : 0, e.low ? 1 : 0]);
       if (r.lobby) this.cast(r, { t: 'snap', now: R(now), ps, pads: this.pads.map(p => [p.n, p.mode.min, p.goAt < 0 ? -1 : R(Math.max(0, p.goAt - now), 1), p.room ? p.room.state : 'idle', p.room ? p.room.humans : 0]) });
-      else this.cast(r, { t: 'snap', now: R(now), ps, left: R(Math.max(0, (r.duel && r.state === 'play' ? r.phaseEnd : r.endAt) - now), 1), state: r.state, phase: r.phase, round: r.round, score: [...r.score], packs: r.packAt.map(a => now >= a ? 1 : 0), nades: r.nades.map(n => [n.id, ...arr(n.p, 2), n.big ? 2 : n.orb ? 1 : 0]) });
+      else this.cast(r, { t: 'snap', now: R(now), ps, left: R(Math.max(0, (r.duel && r.state === 'play' ? r.phaseEnd : r.endAt) - now), 1), state: r.state, phase: r.phase, round: r.round, score: [...r.score], packs: r.packAt.map(a => now >= a ? 1 : 0), nades: r.nades.map(n => [n.id, ...arr(n.p, 2), n.spell !== undefined ? 3 + n.spell : n.big ? 2 : n.orb ? 1 : 0]) });
     }
   }
-  sendRoster(r) { r.dirty = false; this.cast(r, { t: 'roster', ps: r.ents.map(e => ({ id: e.id, name: e.name, color: e.color, team: e.team, k: e.k, d: e.d, rw: e.rw, bot: e.bot, form: form(e) ? 1 : 0, skin: e.prof ? Object.fromEntries(e.prof.skin.map((s, i) => [i, s]).filter(([, s]) => s >= 0)) : {}, party: e.party ? e.party[0].id : 0 })) }); }
+  sendRoster(r) { r.dirty = false; this.cast(r, { t: 'roster', ps: r.ents.map(e => ({ id: e.id, name: e.name, color: e.color, team: e.team, k: e.k, d: e.d, rw: e.rw, bot: e.bot, form: form(e) ? (form(e).skill === 'gojo' ? 2 : 1) : 0, skin: e.prof ? Object.fromEntries(e.prof.skin.map((s, i) => [i, s]).filter(([, s]) => s >= 0)) : {}, party: e.party ? e.party[0].id : 0 })) }); }
   tickPads(now) {
     for (const p of this.pads) {
       const m = p.mode; let r = p.room; const on = this.withParty(this.lobby.ents.filter(e => (e.p.x - p.x) ** 2 + (e.p.z - p.z) ** 2 < p.r * p.r), m); p.n = on.length;

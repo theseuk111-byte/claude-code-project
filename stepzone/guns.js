@@ -6,7 +6,7 @@ import { mat, skinMat } from './skins.js';
 const M = {
   steel: mat('#8f989c', .32, .85), dark: mat('#3b4246', .4, .7), black: mat('#24292c', .5, .45), poly: mat('#343a3d', .72, .08), rubber: mat('#1d2022', .9, 0),
   wood: mat('#83451f', .48, .05), brass: mat('#d9a441', .28, .9), chrome: mat('#dce4e8', .16, .95), tan: mat('#b99763', .62, .1), olive: mat('#5d6f45', .62, .1),
-  bone: mat('#f1f1ec', .6, .04), slate: mat('#566572', .45, .35), white: mat('#e6ebea', .35, .15), red: mat('#b3242f', .5, .1), yellow: mat('#e3a321', .45, .3), blade: mat('#c9d3d8', .2, .9),
+  bone: mat('#f1f1ec', .6, .04), skin: mat('#f3cdb3', .7, 0), navy: mat('#2a325c', .85, 0), slate: mat('#566572', .45, .35), white: mat('#e6ebea', .35, .15), red: mat('#b3242f', .5, .1), yellow: mat('#e3a321', .45, .3), blade: mat('#c9d3d8', .2, .9),
   glass: mat('#1d4a66', .05, .9), glow: new THREE.MeshBasicMaterial({ color: '#4ff0e0' }), hell: new THREE.MeshBasicMaterial({ color: '#ff2a1e' }), violet: new THREE.MeshBasicMaterial({ color: '#a24dff' }), sky: new THREE.MeshBasicMaterial({ color: '#58d2ff' }), dot: new THREE.MeshBasicMaterial({ color: '#ff3b30' })
 };
 M.glow.userData.shared = M.hell.userData.shared = M.violet.userData.shared = M.sky.userData.shared = M.dot.userData.shared = true;
@@ -120,6 +120,12 @@ export function buildGun(model, skin) {
       side(.014, .04, -.046, .016, M.rubber);
       ext([[-.22, -.016], [-.1, -.014], [-.018, -.016], [-.018, .017], [-.1, .015], [-.22, .015]], .024, M.dark, { bevel: .008 }); for (let i = 0; i < 7; i++) box(.005, .035, .0255, -.2 + i * .025, 0, M.violet);
       ext([[-.245, 0], [-.23, -.021], [-.215, -.018], [-.215, .018], [-.23, .021]], .026, M.white, { bevel: .005 }); tip = -.74; break; }
+    case 'gojo': { // 고죠의 주먹: 남색 소매와 꽉 쥔 손
+      tube(.06, -.4, -.11, 0, M.navy, { r2: .05 }); tube(.053, -.135, -.1, 0, M.black); tube(.033, -.12, -.04, 0, M.skin);
+      ext([[-.065, -.034], [.03, -.042], [.045, -.03], [.045, .03], [.03, .038], [-.065, .03]], .066, M.skin, { bevel: .012 });
+      for (let i = 0; i < 4; i++) { const l = [0, .006, .004, -.004][i]; ext([[.02, .036], [.068 + l, .035], [.092 + l, .018], [.094 + l, -.012], [.078 + l, -.036], [.045, -.044], [.02, -.02]], .012, M.skin, { x: -.036 + i * .024, bevel: .007 }); }
+      ext([[-.02, -.026], [.03, -.03], [.078, -.02], [.084, -.04], [.03, -.058], [-.02, -.05]], .016, M.skin, { x: -.052, bevel: .008 });
+      tip = -.1; break; }
     case 'mahora': { // 마허라의 손: 검은 줄이 난 하얀 팔과 손, 손등에서 뻗은 뾰족한 칼날
       ext([[-.34, -.05], [-.2, -.058], [-.06, -.036], [-.05, .03], [-.2, .046], [-.34, .04]], .088, M.bone, { bevel: .022 }); for (let i = 0; i < 4; i++) { const o = box(.016, .1, .092, -.29 + i * .062, -.004, M.black); o.rotation.x = .25; }
       ext([[-.06, -.034], [.03, -.04], [.055, -.02], [.055, .016], [.03, .03], [-.06, .028]], .1, M.bone, { bevel: .014 });

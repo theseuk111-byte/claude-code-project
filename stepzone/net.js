@@ -5,7 +5,7 @@ import { Game, MAX_HUMANS } from './server.js';
 
 const PREFIX = 'stepzone-kr-', TOPIC = 'stepzone-kr/v1/', WAIT = 20000, RELAY_AFTER = 5000, PUBLIC = 4;  // 공개 로비 수
 // 게임 규칙이 바뀌면 이 숫자를 올린다. 옛 버전을 켜 둔 사람과 새 버전이 한 공개 로비에서 섞이지 않는다
-const RULE = 8, pubName = n => 'r' + RULE + 'pub' + n, HALL = 'lobby' + RULE;
+const RULE = 9, pubName = n => 'r' + RULE + 'pub' + n, HALL = 'lobby' + RULE;
 const BROKERS = ['wss://public:public@public.cloud.shiftr.io', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
 const newCode = () => String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
 const rid = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -30,7 +30,7 @@ export function connect({ data, deliver, profile, status }) {
   }
   // 중계로 이어진 상대 하나. 무료 중계 서버는 메시지를 버리기도 하므로, 열린 중계 서버 모두로 보내고
   // 꼭 전할 것은 상대가 받았다고 할 때까지 다시 보낸다. 위치는 가장 새것만 1초에 10번 보낸다
-  const SHORT = { shot: 1000, hit: 1500, hurt: 1500, boom: 1500, orb: 1000, blast: 1500, world: 1000, immune: 1000, pop: 1500, parry: 1500, deflect: 1500, k: 700, f: 700, s: 700 };
+  const SHORT = { shot: 1000, hit: 1500, hurt: 1500, boom: 1500, orb: 1000, blast: 1500, world: 1000, immune: 1000, gojo: 1000, void: 1500, gpop: 1000, push: 400, stun: 1500, pop: 1500, parry: 1500, deflect: 1500, k: 700, f: 700, s: 700 };
   function relayConn(topic, base) {
     const all = x => { const t = JSON.stringify({ ...base, ...x }); for (const b of brokers) if (b.connected) b.publish(topic, t, { qos: 0 }); };
     let q = [], seq = 0, last = null, sent = 0, heard = 0, rcv = 0, owe = false;

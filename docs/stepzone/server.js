@@ -22,7 +22,8 @@ export const WEAPONS = [
   // only: 이 닉네임만 쓸 수 있다. 장착하면 변신해서 체력이 hp가 되고, 총을 못 쓰는 대신 한 번 맞은 총에 적응한다
   G({ name: '마허라의 손', kind: 'melee', model: 'mahora', cls: '세계참 스킬', skill: 'world', only: '마허라', hp: 150, price: 5000, dmg: 100, rate: .5, range: 3.2, desc: '닉네임 마허라 전용. 변신해서 체력 150, 한 번 맞은 총에는 적응. 대신 총을 못 쓴다. 우클릭: 15초마다 맵을 가르는 세계참', adapt: true }),
   G({ name: '고죠의 주먹', kind: 'melee', model: 'gojo', cls: '무라사키 · 영역전개', skill: 'gojo', only: '고죠', hp: 100, price: 5000, dmg: 50, rate: .32, range: 2.6, desc: '닉네임 고죠 전용. 고죠로 변신해 주먹으로 싸운다. 총은 못 쓴다. 아오는 끌어당기고, 아카는 날려 버리고, 무라사키는 즉사, 영역전개는 상대를 멈춘다' }),
-  G({ name: '스쿠나의 손', kind: 'melee', model: 'sukuna', cls: '푸가 · 영역전개', skill: 'sukuna', only: '스쿠나', hp: 190, price: 5000, dmg: 60, rate: .32, range: 2.6, desc: '닉네임 스쿠나 전용. 스쿠나로 변신해 체력 190. 총은 못 쓴다. 참격을 날리고, 푸가는 넓게 터지는 불꽃 화살, 영역전개 복마어주자는 안의 상대를 계속 벤다' })
+  G({ name: '스쿠나의 손', kind: 'melee', model: 'sukuna', cls: '푸가 · 영역전개', skill: 'sukuna', only: '스쿠나', hp: 190, price: 5000, dmg: 60, rate: .32, range: 2.6, desc: '닉네임 스쿠나 전용. 스쿠나로 변신해 체력 190. 총은 못 쓴다. 참격을 날리고, 푸가는 넓게 터지는 불꽃 화살, 영역전개 복마어주자는 안의 상대를 계속 벤다' }),
+  G({ name: '메구나의 손', kind: 'melee', model: 'meguna', cls: '마허라 소환 · 세계참', skill: 'meguna', only: '메구나', hp: 150, price: 5000, dmg: 100, rate: .9, range: 34, adapt: true, desc: '닉네임 메구나 전용. 평타가 멀리 날아가는 참격. 머리 위 바퀴로 한 번 맞은 총에 적응한다. 누에, 세계참, 영역전개, 그리고 궁극기 마허라 소환. 총은 못 쓴다' })
 ];
 const form = e => !e.bot && W[e.prof.load[2]].only ? W[e.prof.load[2]] : null, maxHp = e => form(e)?.hp ?? 100, home = e => e.prof.load[form(e) ? 2 : 0], allowed = (e, w) => !W[w].only || W[w].only === e.name;
 // ---- 스킨: 역시 맨 끝에만 추가 ----
@@ -46,9 +47,13 @@ const ORB_CHANCE = .3, ORB_SPEED = 16, ORB_LIFE = 1.8, ORB_SIZE = .45;  // 무�
 const BLAST_SPEED = 13, BLAST_LIFE = 2.8, BLAST_SIZE = 2;  // 무한한 검의 스킬: 엄청 큰 구슬
 const CUT_COOL = 15, CUT_WAIT = .45, CUT_SPEED = 40, CUT_WIDE = 1.1, CUT_RANGE = 90;  // 세계참: 다시 쓰기까지, 날아가기 전 뜸, 속도, 좌우 폭, 거리
 // 고죠 기술: [아오, 아카, 무라사키, 영역전개]
-const GOJO_COOL = [6, 6, 15, 30], GOJO_WAIT = [0, 0, 1.15, 1.5], GOJO_NAME = ['아오', '아카', '무라사키', '참격', '푸가'];
+const GOJO_COOL = [6, 6, 15, 30], GOJO_WAIT = [0, 0, 1.15, 1.5], GOJO_NAME = ['아오', '아카', '무라사키', '참격', '푸가', '원거리 참격', '누에'];
 // 스쿠나 기술: [참격, 없음, 푸가, 영역전개 복마어주자]
-const ARTS = { gojo: { cool: GOJO_COOL, wait: GOJO_WAIT, use: [0, 1, 2, 3] }, sukuna: { cool: [4, 0, 12, 30], wait: [0, 0, 1.1, 1.6], use: [0, 2, 3] } };
+const ARTS = { gojo: { cool: GOJO_COOL, wait: GOJO_WAIT, use: [0, 1, 2, 3] }, sukuna: { cool: [4, 0, 12, 30], wait: [0, 0, 1.1, 1.6], use: [0, 2, 3] },
+  // 메구나 기술: [누에, 세계참, 마허라 소환, 영역전개 복마어주자]
+  meguna: { cool: [8, CUT_COOL, 45, 30], wait: [0, CUT_WAIT, 1.4, 1.6], use: [0, 1, 2, 3] } };
+const EDGE = { speed: 42, life: .8, r: .95, dmg: 100 }, NUE = { speed: 20, life: 1.6, r: 1.2, dmg: 40, stun: 1.2 };
+const PET = { hp: 200, time: 15, speed: 6, dmg: 50, rate: 1.1, reach: 2.4, w: 16 };  // 소환된 마허라: 체력, 머무는 시간, 달리기, 한 번 때리는 피해, 공격 간격, 팔 길이
 const CLEAVE = { speed: 34, life: 1.3, r: 1.3, dmg: 55 }, FUGA = { speed: 36, life: 2, r: 7, force: 9, dmg: 130, fall: .5 }, SHRINE = { r: 12, time: 4, every: .5, dmg: 16 };
 const AO = { speed: 15, fly: .8, life: 1.7, pull: 6.5, force: 9, r: 2.6, dmg: 45 }, AKA = { speed: 28, life: 1.5, r: 3.5, force: 12, dmg: 60 }, MURA = { speed: 24, life: 2.4, r: 1.7, dmg: 150 }, VOID = { r: 11, time: 3.5 };
 const PARRY_TIME = 1, PARRY_COOL = 5;  // 카타나 반사: 지속 시간, 다시 쓰기까지 (초)
@@ -142,14 +147,15 @@ class Ent {
   }
 }
 class Room {
-  constructor(mode, mapName, map) { Object.assign(this, { mode, mapName, map, ents: [], nades: [], cuts: [], casts: [], voids: [], state: 'idle', phase: '', endAt: 0, phaseEnd: 0, round: 0, score: [0, 0], packAt: map.packs.map(() => 0), dirty: true }); }
+  constructor(mode, mapName, map) { Object.assign(this, { mode, mapName, map, ents: [], pets: [], nades: [], cuts: [], casts: [], voids: [], state: 'idle', phase: '', endAt: 0, phaseEnd: 0, round: 0, score: [0, 0], packAt: map.packs.map(() => 0), dirty: true }); }
+  get all() { return this.pets.length ? [...this.ents, ...this.pets] : this.ents; }  // 소환수까지: 맞을 수 있는 모두
   get team() { return this.mode.kind === 'team'; }
   get lobby() { return this.mode.kind === 'lobby'; }
   get duel() { return this.mode.kind === 'duel'; }
   get humans() { return this.ents.filter(e => !e.bot).length; }
   get live() { return this.state === 'play' && (!this.duel || this.phase === 'fight'); }
 }
-const foe = (r, a, b) => a !== b && b.alive && !(r.team && a.team === b.team);
+const foe = (r, a, b) => a !== b && b.alive && b.owner !== a && !(r.team && a.team === b.team);
 const drop = (list, x) => { const i = list.indexOf(x); if (i >= 0) list.splice(i, 1); };
 
 export class Game {
@@ -288,7 +294,7 @@ export class Game {
   }
 
   // ---------- 라운드 (1대1) ----------
-  startRound(r, now) { r.round++; r.phase = 'ready'; r.phaseEnd = now + READY_TIME; r.nades = []; r.cuts = []; r.casts = []; r.voids = []; r.dirty = true; for (const e of r.ents) this.spawn(e); }
+  startRound(r, now) { r.round++; r.phase = 'ready'; r.phaseEnd = now + READY_TIME; r.pets = []; r.nades = []; r.cuts = []; r.casts = []; r.voids = []; r.dirty = true; for (const e of r.ents) this.spawn(e); }
   endRound(r, win, now) { r.phase = 'over'; r.phaseEnd = now + ROUND_GAP; r.dirty = true; if (win) { win.rw++; this.reward(win, IRON_ROUND[r.mode.skill], '라운드 승리'); } this.cast(r, { t: 'round', win: win ? win.id : -1, n: r.round }); }
   tickRound(r, now) {
     if (now < r.phaseEnd) return;
@@ -322,44 +328,46 @@ export class Game {
   }
   // ---------- 고죠 ----------
   gojo(e, n, now) {
-    const r = e.room, art = ARTS[W[e.w].skill], sk = W[e.w].skill === 'sukuna'; if (!art.use.includes(n) || !r.live || !e.alive || now < e.castUntil || now < e.cools[n] - .15) return;
+    const r = e.room, art = ARTS[W[e.w].skill], sk = { sukuna: 1, meguna: 2 }[W[e.w].skill] ?? 0; if (!art.use.includes(n) || !r.live || !e.alive || now < e.castUntil || now < e.cools[n] - .15) return;
     e.cools[n] = now + art.cool[n]; e.castUntil = now + art.wait[n]; e.protectUntil = n === 3 ? e.castUntil : 0;  // 영역전개 연출 동안에는 다치지 않는다
-    if (n < 2) this.spell(e, sk ? 3 : n, now); else r.casts.push({ by: e, n, sk, at: e.castUntil });
-    this.cast(r, { t: 'gojo', id: e.id, n, p: arr(e.p, 2), cool: art.cool[n], wait: art.wait[n], ...(sk && { k: 1 }) });
+    if (sk === 2 && n === 1) this.worldCut(e, now, true); else if (n < 2) this.spell(e, [n, 3, 6][sk], now); else r.casts.push({ by: e, n, sk, at: e.castUntil });
+    this.cast(r, { t: 'gojo', id: e.id, n, p: arr(e.p, 2), cool: art.cool[n], wait: art.wait[n], ...(sk && { k: sk }) });
   }
   spell(e, n, now) {
-    const c = Math.cos(e.pitch), d = V(-Math.sin(e.yaw) * c, Math.sin(e.pitch), -Math.cos(e.yaw) * c), k = [AO, AKA, MURA, CLEAVE, FUGA][n], far = add(e.eye, mul(d, n === 2 ? 1.6 : .7)), p = n !== 2 && e.room.map.inside(far.x, far.y, far.z, .1) ? copy(e.eye) : far;
+    const c = Math.cos(e.pitch), d = V(-Math.sin(e.yaw) * c, Math.sin(e.pitch), -Math.cos(e.yaw) * c), k = [AO, AKA, MURA, CLEAVE, FUGA, EDGE, NUE][n], far = add(e.eye, mul(d, n === 2 ? 1.6 : .7)), p = n !== 2 && e.room.map.inside(far.x, far.y, far.z, .1) ? copy(e.eye) : far;
     e.room.nades.push({ id: this.nextId++, spell: n, w: e.w, by: e, p, v: mul(d, k.speed), born: now, at: now + k.life, hits: new Set(), tug: 0 });
   }
   // 밀거나 끌어당긴다. 사람은 자기 화면에서, 봇은 여기서 움직인다
   push(t, d, speed, time, now, up = 0) { const l = Math.max(.1, Math.hypot(d.x, d.z)), x = d.x / l * speed, z = d.z / l * speed; if (t.bot) t.shove = { x, z, until: now + time }; else this.send(t, { t: 'push', x: R(x, 2), z: R(z, 2), s: time, up }); }
   tickSpell(r, n, now, dt) {
     const h = dt / 4, mid = t => V(t.p.x, t.p.y + (t.low ? .6 : 1), t.p.z), near = t => len(sub(V(t.p.x, Math.max(t.p.y + .2, Math.min(t.p.y + (t.low ? 1.1 : 1.6), n.p.y)), t.p.z), n.p));
-    const burst = k => { drop(r.nades, n); this.cast(r, { t: 'gpop', n: n.spell, p: arr(n.p, 2) }); for (const t of [...r.ents]) if (foe(r, n.by, t) && near(t) < k.r && r.map.sees(n.p, mid(t))) { const d = n.spell ? sub(t.p, n.p) : sub(n.p, t.p); this.push(t, d, k.force, .32, now, n.spell ? 5 : 0); this.hurt(n.by, t, Math.round(k.dmg * (1 - (k.fall ?? 0) * Math.min(1, near(t) / k.r))), false, n.w, now, GOJO_NAME[n.spell]); if (r.state !== 'play') return; } };
-    if (n.spell === 3) {  // 참격: 여러 명을 베며 지나가고 벽에서 사라진다
+    const burst = k => { drop(r.nades, n); this.cast(r, { t: 'gpop', n: n.spell, p: arr(n.p, 2) }); for (const t of [...r.all]) if (foe(r, n.by, t) && near(t) < k.r && r.map.sees(n.p, mid(t))) { const d = n.spell ? sub(t.p, n.p) : sub(n.p, t.p); this.push(t, d, k.force, .32, now, n.spell ? 5 : 0); this.hurt(n.by, t, Math.round(k.dmg * (1 - (k.fall ?? 0) * Math.min(1, near(t) / k.r))), false, n.w, now, GOJO_NAME[n.spell]); if (r.state !== 'play') return; } };
+    if (n.spell === 3 || n.spell > 4) {  // 참격과 누에: 여러 명을 지나가며 맞히고 벽에서 사라진다
+      const K = { 3: CLEAVE, 5: EDGE, 6: NUE }[n.spell];
       for (let s = 0; s < 4; s++) {
-        const q = add(n.p, mul(n.v, h)); if (now >= n.at || q.y < .1 || r.map.inside(q.x, q.y, q.z, .1)) { drop(r.nades, n); this.cast(r, { t: 'gpop', n: 3, p: arr(n.p, 2) }); return; } n.p = q;
-        for (const t of [...r.ents]) {
-          if (!foe(r, n.by, t) || n.hits.has(t) || near(t) > CLEAVE.r || !r.map.sees(n.p, mid(t))) continue;
-          if (this.parrying(t, now)) { this.cast(r, { t: 'deflect', id: t.id, to: arr(mid(n.by), 1), w: n.w, at: [arr(n.p, 1)] }); const a = sub(mid(n.by), n.p); n.v = mul(a, CLEAVE.speed / Math.max(.1, len(a))); n.by = t; n.at = now + CLEAVE.life; n.hits.clear(); return; }
-          n.hits.add(t); this.hurt(n.by, t, CLEAVE.dmg, false, n.w, now, GOJO_NAME[3]); if (r.state !== 'play') return;
+        const q = add(n.p, mul(n.v, h)); if (now >= n.at || q.y < .1 || r.map.inside(q.x, q.y, q.z, .1)) { drop(r.nades, n); this.cast(r, { t: 'gpop', n: n.spell, p: arr(n.p, 2) }); return; } n.p = q;
+        for (const t of [...r.all]) {
+          if (!foe(r, n.by, t) || n.hits.has(t) || near(t) > K.r || !r.map.sees(n.p, mid(t))) continue;
+          if (this.parrying(t, now)) { this.cast(r, { t: 'deflect', id: t.id, to: arr(mid(n.by), 1), w: n.w, at: [arr(n.p, 1)] }); const a = sub(mid(n.by), n.p); n.v = mul(a, K.speed / Math.max(.1, len(a))); n.by = t; n.at = now + K.life; n.hits.clear(); return; }
+          const safe = now < t.protectUntil; n.hits.add(t); this.hurt(n.by, t, K.dmg, false, n.w, now, GOJO_NAME[n.spell]); if (r.state !== 'play') return;
+          if (K.stun && t.alive && !safe) this.freeze(t, K.stun, now, '누에');
         }
       } return;
     }
     if (n.spell === 4) {  // 푸가: 닿으면 넓게 불타오른다. 가운데일수록 아프다
-      for (let s = 0; s < 4; s++) { const q = add(n.p, mul(n.v, h)); if (now >= n.at || q.y < .1 || r.map.inside(q.x, q.y, q.z, .1)) return burst(FUGA); n.p = q; if (r.ents.some(t => foe(r, n.by, t) && near(t) < .9)) return burst(FUGA); } return;
+      for (let s = 0; s < 4; s++) { const q = add(n.p, mul(n.v, h)); if (now >= n.at || q.y < .1 || r.map.inside(q.x, q.y, q.z, .1)) return burst(FUGA); n.p = q; if (r.all.some(t => foe(r, n.by, t) && near(t) < .9)) return burst(FUGA); } return;
     }
     if (n.spell === 2) {  // 무라사키: 벽도 지우며 지나간다
       for (let s = 0; s < 4; s++) {
         n.p = add(n.p, mul(n.v, h)); n.p.y = Math.max(1.3, n.p.y);
-        for (const t of [...r.ents]) { if (!foe(r, n.by, t) || n.hits.has(t) || near(t) > MURA.r + .35) continue; n.hits.add(t); this.hurt(n.by, t, MURA.dmg, false, n.w, now, GOJO_NAME[2]); if (r.state !== 'play') return; }
+        for (const t of [...r.all]) { if (!foe(r, n.by, t) || n.hits.has(t) || near(t) > MURA.r + .35) continue; n.hits.add(t); this.hurt(n.by, t, MURA.dmg, false, n.w, now, GOJO_NAME[2]); if (r.state !== 'play') return; }
       }
       if (now >= n.at || Math.abs(n.p.x) > r.map.hx + 3 || Math.abs(n.p.z) > r.map.hz + 3) { drop(r.nades, n); this.cast(r, { t: 'gpop', n: 2, p: arr(n.p, 2) }); } return;
     }
     if (n.spell === 1) {  // 아카: 닿으면 터지며 날려 버린다
       for (let s = 0; s < 4; s++) {
         const q = add(n.p, mul(n.v, h)); if (now >= n.at || q.y < .1 || r.map.inside(q.x, q.y, q.z, .1)) return burst(AKA); n.p = q;
-        for (const t of r.ents) {
+        for (const t of r.all) {
           if (!foe(r, n.by, t) || near(t) > .8) continue;
           if (this.parrying(t, now)) { this.cast(r, { t: 'deflect', id: t.id, to: arr(mid(n.by), 1), w: n.w, at: [arr(n.p, 1)] }); const a = sub(mid(n.by), n.p); n.v = mul(a, AKA.speed / Math.max(.1, len(a))); n.by = t; n.at = now + AKA.life; return; }
           return burst(AKA);
@@ -369,13 +377,36 @@ export class Game {
     // 아오: 날아가다 멈춰서 끌어당기고, 마지막에 움푹 터진다
     if (now >= n.at) return burst(AO); if (now - n.born > AO.fly) n.v = V(0, 0, 0);
     for (let s = 0; s < 4; s++) { const q = add(n.p, mul(n.v, h)); if (q.y < .6 || r.map.inside(q.x, q.y, q.z, .3)) { n.v = V(0, 0, 0); break; } n.p = q; }
-    if (now >= n.tug) { n.tug = now + .1; for (const t of r.ents) if (foe(r, n.by, t) && near(t) < AO.pull && r.map.sees(n.p, mid(t))) { const d = sub(n.p, t.p), l = Math.hypot(d.x, d.z); if (l > .7) this.push(t, d, Math.min(AO.force, l * 5), .16, now); if (near(t) < .9) n.v = V(0, 0, 0); } }
+    if (now >= n.tug) { n.tug = now + .1; for (const t of r.all) if (foe(r, n.by, t) && near(t) < AO.pull && r.map.sees(n.p, mid(t))) { const d = sub(n.p, t.p), l = Math.hypot(d.x, d.z); if (l > .7) this.push(t, d, Math.min(AO.force, l * 5), .16, now); if (near(t) < .9) n.v = V(0, 0, 0); } }
   }
-  freeze(t, left, now) { t.stunUntil = now + left; t.parryUntil = 0; this.send(t, { t: 'stun', left: R(left, 2) }); }
+  freeze(t, left, now, why) { t.stunUntil = Math.max(why ? t.stunUntil : 0, now + left); t.parryUntil = 0; this.send(t, { t: 'stun', left: R(t.stunUntil - now, 2), ...(why && { why }) }); }
+  // ---------- 마허라 소환: 주인 대신 가까운 상대를 쫓아가 벤다. 총에 적응하고, 시간이 다 되거나 주인이 쓰러지면 사라진다 ----------
+  summon(e, now) {
+    const r = e.room, x = e.p.x - Math.sin(e.yaw) * 1.8, z = e.p.z - Math.cos(e.yaw) * 1.8, p = r.map.clear(x, z, .45) && r.map.sees(e.eye, V(x, 1, z)) ? V(x, 0, z) : copy(e.p);
+    const o = new Ent({ id: this.nextId++, name: (e.name + '의 마허라').slice(0, 16), owner: e, color: e.color, team: e.team, room: r, w: PET.w, hp: PET.hp, p, yaw: e.yaw, until: now + PET.time, nextFire: now + .7 });
+    r.pets.push(o); r.dirty = true; this.cast(r, { t: 'summon', id: e.id, p: arr(p, 2) });
+  }
+  dropPet(r, o) { if (!o.alive) return; o.alive = false; drop(r.pets, o); r.dirty = true; this.cast(r, { t: 'petend', p: arr(o.p, 2) }); }
+  tickPets(r, now, dt) {
+    for (const o of [...r.pets]) {
+      if (!o.alive) continue; if (now >= o.until || !o.owner.alive || !r.ents.includes(o.owner)) { this.dropPet(r, o); continue; }
+      if (!r.live || now < o.stunUntil) continue; let t = null, bd = 1e9;
+      for (const q of r.all) if (foe(r, o.owner, q) && q !== o) { const d = len(sub(q.p, o.p)); if (d < bd) { bd = d; t = q; } }
+      if (!t) continue; const low = V(o.p.x, .5, o.p.z), see = r.map.sees(low, V(t.p.x, .5, t.p.z)); let d = sub(t.p, o.p);
+      if (bd < PET.reach && r.map.sees(o.eye, add(t.p, V(0, 1, 0)))) {
+        o.yaw = Math.atan2(-d.x, -d.z); if (now < o.nextFire) continue; o.nextFire = now + PET.rate; this.cast(r, { t: 'shot', id: o.id, w: o.w, o: arr(o.eye, 2), e: [] });
+        this.hurt(o.owner, t, PET.dmg, false, o.w, now, '마허라'); if (!r.live) return; continue;
+      }
+      if (see && bd > 1.2 && now >= (o.detour ?? 0)) o.path = null; else { if (!o.path || now >= o.thinkAt) { o.thinkAt = now + .5; o.path = r.map.path(o.p, t.p); o.pi = 0; } while (o.pi < o.path.length && Math.hypot(o.path[o.pi].x - o.p.x, o.path[o.pi].z - o.p.z) < .35) o.pi++; if (o.pi < o.path.length) d = sub(o.path[o.pi], o.p); }
+      const l = Math.hypot(d.x, d.z); if (l < .05) continue; const s = Math.min(l, PET.speed * dt), x = o.p.x + d.x / l * s, z = o.p.z + d.z / l * s; o.yaw = wrap(o.yaw + wrap(Math.atan2(-d.x, -d.z) - o.yaw) * Math.min(1, dt * 12)); const ox = o.p.x, oz = o.p.z;
+      if (r.map.clear(x, z, .4)) { o.p.x = x; o.p.z = z; } else if (r.map.clear(x, o.p.z, .4)) o.p.x = x; else if (r.map.clear(o.p.x, z, .4)) o.p.z = z;
+      if (Math.hypot(o.p.x - ox, o.p.z - oz) < s * .4 && now >= (o.detour ?? 0)) { o.detour = now + 1.2; o.path = null; }  // 모서리에 걸리면 길을 찾아 돌아간다
+    }
+  }
   tickGojo(r, now) {
     for (const c of [...r.casts]) {
       if (c.by.alive && r.ents.includes(c.by) && now < c.at) continue; drop(r.casts, c); if (!c.by.alive || !r.ents.includes(c.by) || !r.live) continue;
-      if (c.n === 2) this.spell(c.by, c.sk ? 4 : 2, now); else if (c.sk) { r.voids.push({ by: c.by, w: c.by.w, sk: true, p: copy(c.by.p), until: now + SHRINE.time, next: now + .3 }); this.cast(r, { t: 'void', k: 1, id: c.by.id, p: arr(c.by.p, 2), yaw: R(c.by.yaw, 2), r: SHRINE.r, time: SHRINE.time }); } else { const v = { by: c.by, p: copy(c.by.p), until: now + VOID.time }; r.voids.push(v); this.cast(r, { t: 'void', id: c.by.id, p: arr(v.p, 2), r: VOID.r, time: VOID.time }); }
+      if (c.n === 2 && c.sk === 2) this.summon(c.by, now); else if (c.n === 2) this.spell(c.by, c.sk ? 4 : 2, now); else if (c.sk) { r.voids.push({ by: c.by, w: c.by.w, sk: true, p: copy(c.by.p), until: now + SHRINE.time, next: now + .3 }); this.cast(r, { t: 'void', k: 1, id: c.by.id, p: arr(c.by.p, 2), yaw: R(c.by.yaw, 2), r: SHRINE.r, time: SHRINE.time }); } else { const v = { by: c.by, p: copy(c.by.p), until: now + VOID.time }; r.voids.push(v); this.cast(r, { t: 'void', id: c.by.id, p: arr(v.p, 2), r: VOID.r, time: VOID.time }); }
     }
     // 무량공처: 안에 있는 상대는 영역이 끝날 때까지 아무것도 못 한다
     for (const v of [...r.voids]) {
@@ -383,16 +414,16 @@ export class Game {
       if (over || now >= v.until) { drop(r.voids, v); if (over) { this.cast(r, { t: 'voidend', id: v.by.id }); if (!v.sk) for (const t of r.ents) if (now < t.stunUntil) this.freeze(t, 0, now); } continue; }
       if (v.sk) {  // 복마어주자: 벽 너머까지 안에 있는 상대를 쉬지 않고 벤다
         if (now < v.next) continue; v.next += SHRINE.every;
-        for (const t of [...r.ents]) if (foe(r, v.by, t) && Math.hypot(t.p.x - v.p.x, t.p.z - v.p.z) < SHRINE.r) { this.hurt(v.by, t, SHRINE.dmg, false, v.w, now, '복마어주자'); if (r.state !== 'play') return; }
+        for (const t of [...r.all]) if (foe(r, v.by, t) && Math.hypot(t.p.x - v.p.x, t.p.z - v.p.z) < SHRINE.r) { this.hurt(v.by, t, SHRINE.dmg, false, v.w, now, '복마어주자'); if (r.state !== 'play') return; }
         continue;
       }
-      for (const t of r.ents) if (foe(r, v.by, t) && now >= t.protectUntil && t.stunUntil < v.until - .05 && Math.hypot(t.p.x - v.p.x, t.p.z - v.p.z) < VOID.r) this.freeze(t, v.until - now, now);
+      for (const t of r.all) if (foe(r, v.by, t) && now >= t.protectUntil && t.stunUntil < v.until - .05 && Math.hypot(t.p.x - v.p.x, t.p.z - v.p.z) < VOID.r) this.freeze(t, v.until - now, now);
     }
-    for (const t of r.ents) if (t.shove) { if (now >= t.shove.until) { t.shove = null; continue; } const s = Math.min(.1, now - (t.shove.last ?? now - .033)); t.shove.last = now; const x = t.p.x + t.shove.x * s, z = t.p.z + t.shove.z * s; if (r.map.clear(x, t.p.z, .4)) t.p.x = x; if (r.map.clear(t.p.x, z, .4)) t.p.z = z; t.path = null; }
+    for (const t of r.all) if (t.shove) { if (now >= t.shove.until) { t.shove = null; continue; } const s = Math.min(.1, now - (t.shove.last ?? now - .033)); t.shove.last = now; const x = t.p.x + t.shove.x * s, z = t.p.z + t.shove.z * s; if (r.map.clear(x, t.p.z, .4)) t.p.x = x; if (r.map.clear(t.p.x, z, .4)) t.p.z = z; t.path = null; }
   }
   // 마허라 스킬, 세계참: 잠깐 뜸을 들인 뒤 세로로 선 참격이 맵 끝까지 벽도 가르며 지나간다. 닿으면 즉사, 반사할 수 없다
-  worldCut(e, now) {
-    const r = e.room; if (!r.live || !e.alive || now < e.parryAt - .15) return; e.parryAt = now + CUT_COOL; e.protectUntil = 0;
+  worldCut(e, now, art) {
+    const r = e.room; if (!art && (!r.live || !e.alive || now < e.parryAt - .15)) return; if (!art) e.parryAt = now + CUT_COOL; e.protectUntil = 0;
     r.cuts.push({ by: e, w: e.w, o: copy(e.p), x: -Math.sin(e.yaw), z: -Math.cos(e.yaw), at: now + CUT_WAIT, far: 0, hits: new Set() });
     this.cast(r, { t: 'world', id: e.id, p: arr(e.p, 2), yaw: R(e.yaw, 3), wait: CUT_WAIT, speed: CUT_SPEED, cool: CUT_COOL });
   }
@@ -400,7 +431,7 @@ export class Game {
     for (const c of [...r.cuts]) {
       if (now < c.at) { if (!c.by.alive) drop(r.cuts, c); continue; }
       const from = c.far; c.far = (now - c.at) * CUT_SPEED;
-      for (const t of [...r.ents]) {
+      for (const t of [...r.all]) {
         if (!foe(r, c.by, t) || c.hits.has(t)) continue; const dx = t.p.x - c.o.x, dz = t.p.z - c.o.z, f = dx * c.x + dz * c.z;
         if (f < from - .6 || f > c.far + .6 || f < 0 || Math.abs(dx * c.z - dz * c.x) > CUT_WIDE) continue;
         c.hits.add(t); this.hurt(c.by, t, t.hp, false, c.w, now); if (r.state !== 'play') return;
@@ -412,8 +443,9 @@ export class Game {
   cool(e, w, now) { e.nextFire = Math.max(e.nextFire, now - .1) + w.rate; e.protectUntil = 0; }
   slash(e, o, d, now, at) {
     const w = gear(e), r = e.room; this.cool(e, w, now); this.cast(r, { t: 'shot', id: e.id, w: e.w, o: arr(o, 2), e: [] });
+    if (w.skill === 'meguna') { this.spell(e, 5, now); return; }  // 평타가 날아가는 참격이다
     let best = null, bd = w.range + .4;
-    for (const v of r.ents) {
+    for (const v of r.all) {
       if (!foe(r, e, v)) continue;
       const p = v.at(at), c = sub(V(p.x, Math.max(p.y + .3, Math.min(p.y + (v.low ? 1.2 : 1.7), o.y)), p.z), o), l = len(c);
       if (l < bd && (l < .6 || (c.x * d.x + c.y * d.y + c.z * d.z) / l > .72) && r.map.sees(o, add(o, c))) { best = v; bd = l; }
@@ -430,7 +462,7 @@ export class Game {
     const h = dt / 4, pop = () => { drop(r.nades, n); this.cast(r, { t: 'pop', p: arr(n.p, 2), big: n.big ? 1 : 0 }); }, size = n.big ? Math.min(BLAST_SIZE, .5 + (now - n.born) * 5) : ORB_SIZE, speed = n.big ? BLAST_SPEED : ORB_SPEED;
     for (let s = 0; s < 4; s++) {
       n.p = add(n.p, mul(n.v, h)); if (now >= n.at || n.p.y < .05 || r.map.inside(n.p.x, n.p.y, n.p.z, .1)) return pop();
-      for (const t of r.ents) {
+      for (const t of r.all) {
         if (!foe(r, n.by, t) || n.hits?.has(t)) continue;
         const c = V(t.p.x, Math.max(t.p.y + .3, Math.min(t.p.y + (t.low ? 1.1 : 1.6), n.p.y)), t.p.z); if (len(sub(c, n.p)) > size + .4 || (n.big && !r.map.sees(n.p, c))) continue;  // 큰 구슬도 벽 너머는 못 때린다
         if (this.parrying(t, now)) { this.cast(r, { t: 'deflect', id: t.id, to: arr(add(n.by.p, V(0, 1.1, 0)), 1), w: n.w, at: [arr(n.p, 1)] }); const a = sub(add(n.by.p, V(0, 1.1, 0)), n.p); n.v = mul(a, speed / Math.max(.1, len(a))); n.by = t; n.at = now + (n.big ? BLAST_LIFE : ORB_LIFE); n.hits?.clear(); return; }
@@ -451,7 +483,7 @@ export class Game {
       }
       if (now < n.at) continue;
       drop(r.nades, n); const w = W[n.w]; this.cast(r, { t: 'boom', p: arr(p, 2), r: w.range });
-      for (const t of [...r.ents]) {
+      for (const t of [...r.all]) {
         if (t !== n.by && !foe(r, n.by, t)) continue;
         const c = add(t.p, V(0, t.low ? .6 : .9, 0)), l = len(sub(c, p)); if (l > w.range || !(m.sees(p, c) || m.sees(p, t.eye))) continue;
         const dm = w.dmg * Math.min(1, 1.25 * (1 - l / w.range)) * (t === n.by ? .5 : 1); if (dm >= 1) this.hurt(n.by, t, Math.trunc(dm), false, n.w, now);
@@ -462,7 +494,7 @@ export class Game {
     const w = W[e.w], r = e.room, wi = e.w, dmg = new Map(), heads = new Set(), ends = [], back = new Map(); this.cool(e, w, now); e.ammo[wi]--;
     for (const d of dirs) {
       let best = r.map.ray(o, d, w.range), hit = null, head = false;
-      for (const v of r.ents) {
+      for (const v of r.all) {
         if (!foe(r, e, v)) continue; const p = v.at(at), neck = v.low ? .9 : 1.4;
         const tb = rayBox(o, d, V(p.x - .4, p.y, p.z - .4), V(p.x + .4, p.y + neck, p.z + .4)), th = rayBox(o, d, V(p.x - .24, p.y + neck, p.z - .24), V(p.x + .24, p.y + neck + .5, p.z + .24));
         if (tb >= 0 && tb < best) { best = tb; hit = v; head = false; } if (th >= 0 && th < best) { best = th; hit = v; head = true; }
@@ -478,17 +510,18 @@ export class Game {
     if (e.ammo[wi] <= 0) this.startReload(e, now);
   }
   hurt(by, v, dmg, head, w, now, how) {
-    const r = v.room; if (!r.live || now < v.protectUntil || !v.alive) return; const learn = W[w].kind === 'gun' && form(v)?.adapt;
+    const r = v.room; if (!r.live || now < v.protectUntil || !v.alive) return; const learn = W[w].kind === 'gun' && (v.owner || form(v)?.adapt);
     if (learn && v.adapt.has(w)) { this.send(by, { t: 'immune', w, name: v.name }); return; }  // 이미 적응한 총은 통하지 않는다
     v.hp -= dmg; v.hurtBy = by.id; v.hurtAt = now; const kill = v.hp <= 0, self = by === v;
     if (!self) this.send(by, { t: 'hit', dmg, head, kill }); this.send(v, { t: 'hurt', dmg, p: arr(by.p, 1) }); if (!kill) { if (learn) { v.adapt.add(w); this.cast(r, { t: 'adapt', id: v.id, w }); } return; }
+    if (v.owner) { this.dropPet(r, v); return; }
     v.hp = 0; v.alive = false; v.d++; v.respawnAt = now + RESPAWN; r.dirty = true;
     if (!self) { by.k++; if (by.room === r) this.reward(by, IRON_KILL[v.bot ? v.skill : 3], head ? '헤드샷' : '처치'); if (r.team) r.score[by.team]++; }
     this.cast(r, { t: 'kill', k: by.id, v: v.id, w, h: head, wait: RESPAWN, ...(how && { s: how }) });
     if (r.duel) this.endRound(r, r.ents.find(e => e !== v), now); else if (!self && (r.team ? r.score[by.team] >= TEAM_KILLS : by.k >= FFA_KILLS)) this.end(r, now, null);
   }
   end(r, now, forced) {
-    r.state = 'end'; r.endAt = now + END_TIME; r.dirty = true; r.nades = []; r.cuts = []; r.casts = []; r.voids = []; let win;
+    r.state = 'end'; r.endAt = now + END_TIME; r.dirty = true; r.pets = []; r.nades = []; r.cuts = []; r.casts = []; r.voids = []; let win;
     if (r.team) win = r.score[0] === r.score[1] ? -1 : r.score[0] > r.score[1] ? 0 : 1; else if (forced) win = forced.id;
     else { const s = e => r.duel ? e.rw : e.k, o = [...r.ents].sort((a, b) => s(b) - s(a)); win = o.length > 1 && s(o[0]) === s(o[1]) ? -1 : o[0].id; }
     for (const e of r.ents) if (win >= 0 && (r.team ? e.team === win : e.id === win)) this.reward(e, IRON_WIN[r.mode.skill], '경기 승리');
@@ -507,17 +540,17 @@ export class Game {
           if (!e.alive && !r.duel && now >= e.respawnAt) this.spawn(e); else if (e.alive && e.bot && r.live && now >= e.stunUntil) this.think(e, now, dt);
           if (r.state !== 'play') break; if (e.alive) this.packs(r, e, now);
         }
-        if (r.state === 'play') this.tickNades(r, now, dt); if (r.state === 'play') this.tickCuts(r, now); if (r.state === 'play') this.tickGojo(r, now);
+        if (r.state === 'play') this.tickNades(r, now, dt); if (r.state === 'play') this.tickCuts(r, now); if (r.state === 'play') this.tickGojo(r, now); if (r.state === 'play' && r.pets.length) this.tickPets(r, now, dt);
         if (r.state === 'play' && !r.duel && now >= r.endAt) this.end(r, now, null);
       } else if (r.state === 'end' && now >= r.endAt) { for (const e of r.ents.filter(x => !x.bot)) this.move(e, this.lobby); continue; }
-      for (const e of r.ents) { e.hist.push({ t: now, p: copy(e.p) }); if (e.hist.length > 30) e.hist.shift(); }
+      for (const e of r.all) { e.hist.push({ t: now, p: copy(e.p) }); if (e.hist.length > 30) e.hist.shift(); }
       if (r.dirty) this.sendRoster(r);
-      const ps = r.ents.map(e => [e.id, ...arr(e.p, 2), R(e.yaw, 2), R(e.pitch, 2), e.w, e.hp, e.alive ? 1 : 0, now < e.protectUntil ? 1 : 0, e.low ? 1 : 0]);
+      const ps = r.all.map(e => [e.id, ...arr(e.p, 2), R(e.yaw, 2), R(e.pitch, 2), e.w, e.hp, e.alive ? 1 : 0, now < e.protectUntil ? 1 : 0, e.low ? 1 : 0]);
       if (r.lobby) this.cast(r, { t: 'snap', now: R(now), ps, pads: this.pads.map(p => [p.n, p.mode.min, p.goAt < 0 ? -1 : R(Math.max(0, p.goAt - now), 1), p.room ? p.room.state : 'idle', p.room ? p.room.humans : 0]) });
       else this.cast(r, { t: 'snap', now: R(now), ps, left: R(Math.max(0, (r.duel && r.state === 'play' ? r.phaseEnd : r.endAt) - now), 1), state: r.state, phase: r.phase, round: r.round, score: [...r.score], packs: r.packAt.map(a => now >= a ? 1 : 0), nades: r.nades.map(n => [n.id, ...arr(n.p, 2), n.spell !== undefined ? 3 + n.spell : n.big ? 2 : n.orb ? 1 : 0, ...(n.spell > 2 ? [R(Math.atan2(-n.v.x, -n.v.z), 2), R(Math.atan2(n.v.y, Math.hypot(n.v.x, n.v.z)), 2)] : [])]) });
     }
   }
-  sendRoster(r) { r.dirty = false; this.cast(r, { t: 'roster', ps: r.ents.map(e => ({ id: e.id, name: e.name, color: e.color, team: e.team, k: e.k, d: e.d, rw: e.rw, bot: e.bot, form: form(e) ? ({ gojo: 2, sukuna: 3 }[form(e).skill] ?? 1) : 0, skin: e.prof ? Object.fromEntries(e.prof.skin.map((s, i) => [i, s]).filter(([, s]) => s >= 0)) : {}, party: e.party ? e.party[0].id : 0 })) }); }
+  sendRoster(r) { r.dirty = false; this.cast(r, { t: 'roster', ps: r.all.map(e => ({ id: e.id, ...(e.owner && { pet: e.owner.id }), name: e.name, color: e.color, team: e.team, k: e.k, d: e.d, rw: e.rw, bot: e.bot, form: e.owner ? 1 : form(e) ? ({ gojo: 2, sukuna: 3, meguna: 4 }[form(e).skill] ?? 1) : 0, skin: e.prof ? Object.fromEntries(e.prof.skin.map((s, i) => [i, s]).filter(([, s]) => s >= 0)) : {}, party: e.party ? e.party[0].id : 0 })) }); }
   tickPads(now) {
     for (const p of this.pads) {
       const m = p.mode; let r = p.room; const on = this.withParty(this.lobby.ents.filter(e => (e.p.x - p.x) ** 2 + (e.p.z - p.z) ** 2 < p.r * p.r), m); p.n = on.length;
@@ -536,7 +569,7 @@ export class Game {
     const r = b.room, gun = W[b.w], g = () => rnd() + rnd() - 1, turn = (to, max) => { b.yaw = wrap(b.yaw + Math.max(-max, Math.min(max, wrap(to - b.yaw)))); return Math.abs(wrap(to - b.yaw)); };
     if (now >= b.thinkAt) {
       b.thinkAt = now + .2 + rnd() * .1; let best = null, bd = 45;
-      for (const o of r.ents) {
+      for (const o of r.all) {
         if (!foe(r, b, o)) continue; const dist = len(sub(o.p, b.p)), off = Math.abs(wrap(Math.atan2(-(o.p.x - b.p.x), -(o.p.z - b.p.z)) - b.yaw));
         const aware = off < 1.1 || dist < 6 || (o.id === b.hurtBy && now - b.hurtAt < 2) || o === b.target;
         if (dist < bd && aware && r.map.sees(b.eye, add(o.p, V(0, o.low ? .7 : 1.1, 0)))) { best = o; bd = dist; }

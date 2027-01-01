@@ -1,7 +1,7 @@
 'use strict';
 /* 월드: 지형, 풀, 나무, 건물, 물, 하늘, 충돌 */
 THREE.ColorManagement.legacyMode = false;
-const SIZE = 768, GN = 385, CELL = SIZE / (GN - 1), HALF = SIZE / 2;
+const SIZE = 1536, GN = 769, CELL = SIZE / (GN - 1), HALF = SIZE / 2;
 const PI_ = Math.PI;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 const ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -31,18 +31,29 @@ const ZONES = {
   swamp: { n: '안개 늪', x: -255, z: 60, r: 55, h: 3.2, lv: 'Lv 14–15', top: '#5d7f86', hor: '#a9b89a', sun: '#e6e0b0', g: '#55603a', near: 14, far: 120, raid: 1 },
   glacier: { n: '얼음 협곡', x: -215, z: -200, r: 58, h: 22, lv: 'Lv 16–17', top: '#3f6fc0', hor: '#cfe2f6', sun: '#f4f6ff', g: '#dbe6f0', near: 35, far: 200, raid: 1 },
   abyss: { n: '심연의 땅', x: 150, z: -265, r: 58, h: 14, lv: 'Lv 18–19', top: '#1b1430', hor: '#5b4378', sun: '#d6c0ff', g: '#3a3342', near: 24, far: 150, raid: 1 },
+  /* 바깥땅 */
+  maple: { n: '단풍 고원', x: 330, z: -400, r: 62, h: 10, lv: 'Lv 20–23', top: '#4f7fc0', hor: '#f4d3a8', sun: '#ffdca0', g: '#a3763c', near: 45, far: 220, out: 1 },
+  storm: { n: '천둥 벌판', x: 530, z: -150, r: 62, h: 13, lv: 'Lv 24–27', top: '#2c3550', hor: '#7f8ba6', sun: '#dfe6ff', g: '#5b6a58', near: 30, far: 170, out: 1 },
+  coral: { n: '산호 해안', x: 585, z: 190, r: 62, h: 3, lv: 'Lv 28–31', top: '#2b8ac8', hor: '#bdeaea', sun: '#fff4dc', g: '#dcc79a', near: 55, far: 260, out: 1 },
+  fungi: { n: '거대 버섯 숲', x: 340, z: 460, r: 62, h: 5, lv: 'Lv 32–35', top: '#3c4a86', hor: '#a9b4d8', sun: '#e6dcff', g: '#4d6a5e', near: 24, far: 140, out: 1 },
+  city: { n: '잠든 황금 왕도', x: -60, z: 530, r: 64, h: 8, lv: 'Lv 36–39', top: '#5a78b8', hor: '#f6dfae', sun: '#ffe6ac', g: '#a89a5e', near: 50, far: 230, out: 1 },
+  bone: { n: '용의 무덤', x: -420, z: 410, r: 62, h: 7, lv: 'Lv 40–43', top: '#4a4454', hor: '#c9b39c', sun: '#ffe0c0', g: '#8d8070', near: 28, far: 160, out: 1 },
+  star: { n: '별내린 들', x: -560, z: 40, r: 62, h: 6, lv: 'Lv 44–47', top: '#10183c', hor: '#5567a8', sun: '#cfd8ff', g: '#4f5f78', near: 35, far: 200, out: 1 },
+  dawn: { n: '태초의 정원', x: -430, z: -420, r: 64, h: 14, lv: 'Lv 48–50', top: '#5fa0e0', hor: '#ffe9c8', sun: '#fff2c8', g: '#7f9c58', near: 55, far: 260, out: 1 },
 };
+const OZ = ['maple', 'storm', 'coral', 'fungi', 'city', 'bone', 'star', 'dawn'];
 const RZ = ['bloom', 'desert', 'swamp', 'glacier', 'abyss'], ARENA = 24;
 /* 지역 중심에서 섬 가운데 쪽으로 d만큼, a만큼 비껴 간 자리 */
 const toward = (k, d, a) => { const o = ZONES[k], t = Math.atan2(-o.x, -o.z) + a; return [o.x + Math.sin(t) * d, o.z + Math.cos(t) * d]; };
 const ZK = Object.keys(ZONES);
 const CROSS = { x: 0, z: -22, h: 6 };
-const PATHS = [[ZONES.village, ZONES.meadow], [ZONES.meadow, ZONES.forest], [ZONES.meadow, ZONES.ruins], [ZONES.meadow, CROSS], [CROSS, ZONES.snow], [CROSS, ZONES.volcano], [ZONES.village, ZONES.bloom], [ZONES.forest, ZONES.swamp], [ZONES.ruins, ZONES.desert], [ZONES.snow, ZONES.glacier], [ZONES.volcano, ZONES.abyss], [ZONES.bloom, ZONES.swamp], [ZONES.swamp, ZONES.glacier], [ZONES.desert, ZONES.abyss]];
+const PATHS = [[ZONES.village, ZONES.meadow], [ZONES.meadow, ZONES.forest], [ZONES.meadow, ZONES.ruins], [ZONES.meadow, CROSS], [CROSS, ZONES.snow], [CROSS, ZONES.volcano], [ZONES.village, ZONES.bloom], [ZONES.forest, ZONES.swamp], [ZONES.ruins, ZONES.desert], [ZONES.snow, ZONES.glacier], [ZONES.volcano, ZONES.abyss], [ZONES.bloom, ZONES.swamp], [ZONES.swamp, ZONES.glacier], [ZONES.desert, ZONES.abyss], ...[['abyss', 'maple'], ['maple', 'storm'], ['storm', 'coral'], ['coral', 'desert'], ['coral', 'fungi'], ['fungi', 'city'], ['city', 'bloom'], ['city', 'bone'], ['bone', 'star'], ['star', 'swamp'], ['star', 'dawn'], ['dawn', 'glacier']].map(p => p.map(k => ZONES[k]))];
 const pathOut = { d: 0, h: 0 };
 function pathAt(x, z) {
   pathOut.d = 1e9;
   const wx = x + (noise(x * .06, z * .06) - .5) * 9, wz = z + (noise(x * .06 + 40, z * .06) - .5) * 9;
   for (const [a, b] of PATHS) {
+    if (wx < Math.min(a.x, b.x) - 60 && pathOut.d < 60 || wx > Math.max(a.x, b.x) + 60 && pathOut.d < 60) continue;
     const dx = b.x - a.x, dz = b.z - a.z, t = clamp(((wx - a.x) * dx + (wz - a.z) * dz) / (dx * dx + dz * dz), 0, 1);
     const d = Math.hypot(wx - a.x - dx * t, wz - a.z - dz * t);
     if (d < pathOut.d) { pathOut.d = d; pathOut.h = lerp(a.h, b.h, ss(.12, .88, t)); }
@@ -50,11 +61,12 @@ function pathAt(x, z) {
   return pathOut;
 }
 function rawH(x, z) {
-  const r = Math.hypot(x, z) + (fbm(x * .02 + 9, z * .02) - .5) * 46, land = ss(368, 318, r), R0 = Math.hypot(x, z), wild = ss(135, 190, R0);
+  if (x * x + z * z > 768 * 768) { pathOut.d = 1e3; return -7; }
+  const r = Math.hypot(x, z) + (fbm(x * .02 + 9, z * .02) - .5) * 46, land = ss(740, 690, r), R0 = Math.hypot(x, z), wild = ss(135, 190, R0);
   let h = -7 + land * 10.5 + (fbm(x * .018, z * .018) - .5) * 15 * land + wild * land * 2.6;
   const rg = 1 - Math.abs(2 * fbm(x * .025 + 3, z * .025 + 7) - 1);
-  h += rg * rg * 26 * Math.max(ss(-15, -80, z) * (1 - wild * .88), wild * ss(.56, .74, noise(x * .011 + 3, z * .011 + 9))) * land;
-  { const bz = Math.max(0, 192 - z), bd = Math.hypot(x - 8 + (noise(z * .05, 3) - .5) * 16, bz); h = lerp(h, -6, ss(50, 30, bd) * ss(140, 165, z)); } // 마을 앞 만
+  h += rg * rg * lerp(26, 32, ss(330, 420, R0)) * Math.max(ss(-15, -80, z) * (1 - wild * .88), wild * ss(.56, .74, noise(x * .011 + 3, z * .011 + 9))) * land;
+  { const bz = Math.max(0, 192 - z, z - 268), bd = Math.hypot(x - 8 + (noise(z * .05, 3) - .5) * 16, bz); h = lerp(h, -6, ss(50, 30, bd) * ss(140, 165, z)); } // 마을 앞 만
   const V = ZONES.volcano, vd = Math.hypot(x - V.x, z - V.z);
   for (const k of ZK) { const o = ZONES[k], d = Math.hypot(x - o.x, z - o.z); if (d > o.r * 1.32) continue; h = lerp(h, o.h + (fbm(x * .05, z * .05) - .5) * (k === 'village' ? .6 : o.raid ? 5 : 3) * (o.raid ? ss(27, 48, d) : ss(8, 26, d)), ss(o.r * 1.32, o.r * .8, d)); }
   h += Math.exp(-(((vd - 46) / 6.5) ** 2)) * (15 + fbm(x * .1, z * .1) * 12);
@@ -225,7 +237,7 @@ const env = { top: ENV.village.top.clone(), hor: ENV.village.hor.clone(), sun: E
 function updateEnv(zone, dt) {
   const e = ENV[zone], k = 1 - Math.exp(-dt * 1.1);
   env.top.lerp(e.top, k); env.hor.lerp(e.hor, k); env.sun.lerp(e.sun, k); env.hs.lerp(e.hs, k); env.near = lerp(env.near, e.near, k); env.far = lerp(env.far, e.far, k);
-  scene.fog.color.copy(env.hor); scene.fog.near = env.near; scene.fog.far = env.far; sun.color.copy(env.sun); hemi.color.copy(env.hs); const ei = lerp(chMat.envMapIntensity, zone === 'volcano' || zone === 'abyss' ? .25 : .6, k); for (const m of [vcMat, chMat, hitMat, iceMat, ...Object.values(TINT)]) m.envMapIntensity = ei;
+  scene.fog.color.copy(env.hor); scene.fog.near = env.near; scene.fog.far = env.far; sun.color.copy(env.sun); hemi.color.copy(env.hs); const ei = lerp(chMat.envMapIntensity, zone === 'volcano' || zone === 'abyss' || zone === 'star' ? .25 : .6, k); for (const m of [vcMat, chMat, hitMat, iceMat, ...Object.values(TINT)]) m.envMapIntensity = ei;
 }
 
 /* 하늘 */
@@ -243,15 +255,15 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), skyMat); sky.fru
 
 { const es = new THREE.Scene(), m = sky.clone(), g = new THREE.Mesh(new THREE.CircleGeometry(40, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#55603c' })); g.position.y = -2; es.add(m, g); renderer.toneMapping = THREE.NoToneMapping; const pg = new THREE.PMREMGenerator(renderer); scene.environment = pg.fromScene(es, .02, .1, 100).texture; pg.dispose(); renderer.toneMapping = THREE.CustomToneMapping; }
 /* 땅 색 텍스처 (미니맵에도 사용) */
-const TN = 1024, TD = new Uint8Array(TN * TN * 4); {
+const TN = LITE ? 1024 : 1536, TD = new Uint8Array(TN * TN * 4); {
   const Z = ZK.map(k => ({ ...ZONES[k], c: rawColor(ZONES[k].g) })), c = new THREE.Color(), base = rawColor('#687f42'), sand = rawColor('#cdbb90'), path = rawColor('#94795a'), cob = rawColor('#8a857c'), ash = rawColor('#7a5a50'), sea = rawColor('#8fb9a6'), dark = rawColor('#4a6234');
   for (let j = 0, i = 0; j < TN; j++)for (let k = 0; k < TN; k++, i += 4) {
-    const x = (k + .5) / TN * SIZE - HALF, z = (j + .5) / TN * SIZE - HALF, h = getH(x, z), pd = bil(PD, x, z), n = fbm(x * .06, z * .06), jx = (n - .5) * 26;
+    const x = (k + .5) / TN * SIZE - HALF, z = (j + .5) / TN * SIZE - HALF, h = getH(x, z); if (h < -5) { TD[i] = sea.r * 255; TD[i + 1] = sea.g * 255; TD[i + 2] = sea.b * 255; TD[i + 3] = 255; continue; } const pd = bil(PD, x, z), n = fbm(x * .06, z * .06), jx = (n - .5) * 26;
     c.copy(base).lerp(dark, ss(.45, .75, n) * .55);
-    for (const o of Z) { const d = Math.hypot(x - o.x, z - o.z) + jx; c.lerp(o.c, .5 * ss(o.r * 3.4, o.r * 1.1, d)); if (d > o.r * 1.5) continue; c.lerp(o.c, ss(o.r * 1.5, o.r * .85, d) * (.8 + n * .3 > 1 ? 1 : .8 + n * .3)); }
+    for (const o of Z) { if (Math.abs(x - o.x) > o.r * 3.4 + 14 || Math.abs(z - o.z) > o.r * 3.4 + 14) continue; const d = Math.hypot(x - o.x, z - o.z) + jx; c.lerp(o.c, .5 * ss(o.r * 3.4, o.r * 1.1, d)); if (d > o.r * 1.5) continue; c.lerp(o.c, ss(o.r * 1.5, o.r * .85, d) * (.8 + n * .3 > 1 ? 1 : .8 + n * .3)); }
     c.lerp(sand, ss(1.9, .9, h + n)); if (h < 0) c.lerp(sea, ss(0, -3, h));
     const zo = zoneAt(x, z), vd = Math.hypot(x, z - 100);
-    c.lerp(zo === 'volcano' || zo === 'abyss' ? ash : zo === 'snow' || zo === 'glacier' ? cob : path, ss(3.4, 2, pd + n) * .9); c.lerp(path, ss(13, 9, vd + n * 5) * .9); c.lerp(cob, ss(8, 6.5, vd + n * 2));
+    c.lerp(zo === 'volcano' || zo === 'abyss' || zo === 'bone' ? ash : zo === 'snow' || zo === 'glacier' || zo === 'city' || zo === 'dawn' ? cob : path, ss(3.4, 2, pd + n) * .9); c.lerp(path, ss(13, 9, vd + n * 5) * .9); c.lerp(cob, ss(8, 6.5, vd + n * 2));
     if (ZONES[zo].raid) { const a = Math.hypot(x - ZONES[zo].x, z - ZONES[zo].z); if (a < 28) { c.lerp(cob, ss(26.5, 24.5, a + n) * .72); c.lerp(ash, (Math.exp(-(((a - 22.5) / .8) ** 2)) + Math.exp(-(((a - 11) / .6) ** 2))) * .7); } }
     TD[i] = c.r * 255; TD[i + 1] = c.g * 255; TD[i + 2] = c.b * 255; TD[i + 3] = 255;
   }
@@ -262,7 +274,7 @@ const groundCol = (x, z, c) => { const i = ((clamp((z + HALF) / SIZE, 0, .999) *
 const landM = [];
 /* 지형: 16x16 조각 → 화면 밖은 그리지 않음 */
 const groundMat = patch(new THREE.MeshLambertMaterial({ map: groundTex }), { ground: 1 }); {
-  const K = 8, S = (GN - 1) / K, idx = []; for (let j = 0; j < S; j++)for (let i = 0; i < S; i++) { const a = j * (S + 1) + i, b = a + 1, c = a + S + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+  const K = 16, S = (GN - 1) / K, idx = []; for (let j = 0; j < S; j++)for (let i = 0; i < S; i++) { const a = j * (S + 1) + i, b = a + 1, c = a + S + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
   const ib = new THREE.BufferAttribute(new Uint16Array(idx), 1);
   for (let cj = 0; cj < K; cj++)for (let ci = 0; ci < K; ci++) {
     const m = (S + 1) ** 2, P = new Float32Array(m * 3), N = new Float32Array(m * 3), Q = new Float32Array(m * 2); let o = 0, q = 0;
@@ -270,6 +282,7 @@ const groundMat = patch(new THREE.MeshLambertMaterial({ map: groundTex }), { gro
       const x = (ci * S + i) * CELL - HALF, z = (cj * S + j) * CELL - HALF; P[o] = x; P[o + 1] = getH(x, z); P[o + 2] = z;
       _v.set(getH(x - CELL, z) - getH(x + CELL, z), 2 * CELL, getH(x, z - CELL) - getH(x, z + CELL)).normalize(); N[o] = _v.x; N[o + 1] = _v.y; N[o + 2] = _v.z; Q[q++] = (x + HALF) / SIZE; Q[q++] = (z + HALF) / SIZE;
     }
+    let top = -9; for (let i = 1; i < P.length; i += 3) top = Math.max(top, P[i]); if (top < -5) continue;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(Q, 2)); g.setIndex(ib);
     const me = new THREE.Mesh(g, groundMat); me.receiveShadow = true; me.matrixAutoUpdate = false; scene.add(me); landM.push({ x: (ci + .5) * S * CELL - HALF, z: (cj + .5) * S * CELL - HALF, r: S * CELL * .71, mesh: me, kind: 'land', far: LITE ? 230 : 340 });
   }
@@ -277,7 +290,7 @@ const groundMat = patch(new THREE.MeshLambertMaterial({ map: groundTex }), { gro
 
 /* 물 */
 const hTex = (() => { const d = new Uint8Array(GN * GN * 4); for (let i = 0; i < GN * GN; i++) { const v = clamp((HF[i] + 8) / 16, 0, 1) * 255; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; } const t = new THREE.DataTexture(d, GN, GN); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
-const water = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+const water = new THREE.Mesh(new THREE.PlaneGeometry(3400, 3400).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, toneMapped: false, uniforms: { uT: U.uT, h: { value: hTex }, top: { value: env.top }, hor: { value: env.hor }, sc: { value: env.sun }, sd: { value: SUN }, fn: { value: 55 }, ff: { value: 230 } },
   vertexShader: 'varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
   fragmentShader: NOISE_GLSL + `varying vec3 w;uniform float uT,fn,ff;uniform sampler2D h;uniform vec3 top,hor,sc,sd;
@@ -354,15 +367,16 @@ let growGrass = () => {};
 /* 배치 */
 const pathD = (x, z) => bil(PD, x, z), tmpC = new THREE.Color();
 const SEALS = [[72, 0], [108, 4], [92, 38]], HERBS = [[-22, 48], [20, 22], [-18, 12], [26, 50], [-34, 30], [8, 58]];
-const WAYS = { village: [7, 88], meadow: [6, 30], forest: [-72, 31], ruins: [70, 24], snow: [-47, -66], volcano: [24, -50] }, ALTAR = {}; for (const k of RZ) { WAYS[k] = toward(k, 40, .24); ALTAR[k] = toward(k, 31, -.26); }
-const keep = [...Object.values(ALTAR), ...SEALS, ...HERBS, ...Object.values(WAYS), [-66, 20], [66, 12], [-42, -60]];
+const WAYS = { village: [7, 88], meadow: [6, 30], forest: [-72, 31], ruins: [70, 24], snow: [-47, -66], volcano: [24, -50] }, ALTAR = {}; for (const k of RZ) { WAYS[k] = toward(k, 40, .24); ALTAR[k] = toward(k, 31, -.26); } for (const k of OZ) WAYS[k] = toward(k, 42, .2);
+const CAMP = {}, RELIC = {}, LAIR = {}; for (const k of OZ) { CAMP[k] = toward(k, 33, -.16); LAIR[k] = toward(k, -22, 0); RELIC[k] = [1.1, 2.2, 4.1, 5.2].map((a, i) => toward(k, 38 + i % 2 * 9, a)); }
+const keep = [...Object.values(CAMP), ...Object.values(RELIC).flat(), ...Object.values(ALTAR), ...SEALS, ...HERBS, ...Object.values(WAYS), [-66, 20], [66, 12], [-42, -60]];
 {
-  const T = { oak: [], oak2: [], pine: [], bush: [], rock: [], dead: [], crys: [], mush: [], cact: [], vio: [] }, all = [], gr = new Map(), gk = (i, j) => i * 4096 + j;
+  const T = { oak: [], oak2: [], pine: [], bush: [], rock: [], dead: [], crys: [], mush: [], cact: [], vio: [], coral: [] }, all = [], gr = new Map(), gk = (i, j) => i * 4096 + j;
   const free = (x, z, r) => { const ci = (x + HALF) >> 3, cj = (z + HALF) >> 3; for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) { const L = gr.get(gk(i, j)); if (L) for (const o of L) if ((o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + r) ** 2) return false; } for (const k of keep) if ((k[0] - x) ** 2 + (k[1] - z) ** 2 < (r + 2.4) ** 2) return false; return true; };
   const greens = ['#5f7f38', '#718c40', '#50713a', '#7f9446'].map(C), deep = ['#3b5e35', '#466b38', '#335437', '#5b7539'].map(C), fall = ['#a85f33', '#b9853a', '#8f4631', '#b99a4a'].map(C), pinec = ['#3b5748', '#4a6654', '#8a9f9c', '#bccacb'].map(C), pink = C('#d3a0ac');
-  for (let i = 0; i < 42000; i++) {
-    const x = rr(-362, 362), z = rr(-362, 362), h = getH(x, z); if (h < 1.3) continue; const sl = slope(x, z), zo = zoneAt(x, z), Z = ZONES[zo], d = Math.hypot(x - Z.x, z - Z.z), pd = pathD(x, z), q = rnd(); if (pd < 4.2) continue;
-    if (zo === 'village' && d < 30 || Z.raid && d < 32) continue;
+  for (let i = 0; i < 42000 + 92000; i++) {
+    const inn = i < 42000, x = inn ? rr(-362, 362) : rr(-735, 735), z = inn ? rr(-362, 362) : rr(-735, 735); if (!inn && Math.abs(x) < 362 && Math.abs(z) < 362) continue; const h = getH(x, z); if (h < 1.3) continue; const sl = slope(x, z), zo = zoneAt(x, z), Z = ZONES[zo], d = Math.hypot(x - Z.x, z - Z.z), pd = pathD(x, z), q = rnd(); if (pd < 4.2) continue;
+    if (zo === 'village' && d < 30 || Z.raid && d < 32 || Z.out && Math.hypot(x - LAIR[zo][0], z - LAIR[zo][1]) < 19) continue;
     const o = { x, y: h - .1, z, ry: rnd() * 6.28, s: 1 }, put = (k, r, s, c, col) => { if (!free(x, z, r)) return; o.s = s; o.c = c; o.r = r; T[k].push(o); { const q = gk((x + HALF) >> 3, (z + HALF) >> 3); let L = gr.get(q); if (!L) gr.set(q, L = []); L.push(o); } if (col) addCol(x, z, col * s); }, pick = a => a[rnd() * a.length | 0].clone().offsetHSL(rr(-.015, .015), 0, rr(-.03, .03));
     if (sl > .75) { if (q < .1) put('rock', 2, rr(1, 2.6), C(Math.hypot(x - 55, z + 95) < 80 ? '#5c5355' : '#a39d95'), .8); continue; }
     if (zo === 'forest') { if (d < 12 ? q < .02 : q < .5) put(q < .2 ? 'oak2' : 'oak', rr(2.3, 3.6), rr(1.1, 1.75), pick(deep), .42); else if (q < .62) put('bush', 1.2, rr(.7, 1.3), pick(deep)); else if (q < .66) put('rock', 1.5, rr(.5, 1.4), C('#8b9a80'), .8); else if (q < .7) put('mush', 1, rr(.7, 1.6), null); }
@@ -374,6 +388,14 @@ const keep = [...Object.values(ALTAR), ...SEALS, ...HERBS, ...Object.values(WAYS
     else if (zo === 'swamp') { if (q < .16) put(q < .07 ? 'oak2' : 'oak', rr(3, 4.4), rr(1, 1.6), C(['#4a5536', '#56603a', '#3f4d38'][rnd() * 3 | 0]), .42); else if (q < .22) put('dead', 3, rr(1, 1.7), null, .4); else if (q < .3) put('mush', 1.2, rr(1, 3.4), null); else if (q > .9) put('bush', 1.3, rr(.7, 1.4), C('#56623a')); }
     else if (zo === 'glacier') { if (q < .07) put('crys', 2.6, rr(1, 3.2), null, .9); else if (q < .15) put('pine', 3, rr(.9, 1.5), pick(pinec), .4); else if (q > .94) put('rock', 2, rr(.8, 2.8), C('#a9bccf'), .8); }
     else if (zo === 'abyss') { if (q < .05) put('vio', 2.4, rr(.8, 2.4), null, .9); else if (q < .12) put('dead', 3, rr(1, 1.9), null, .4); else if (q > .92) put('rock', 2.2, rr(.8, 2.8), C('#4a4356'), .8); }
+    else if (zo === 'maple') { if (q < .3) put(q < .12 ? 'oak2' : 'oak', rr(3, 4.4), rr(1.05, 1.7), pick(fall), .42); else if (q > .94) put('bush', 1.5, rr(.6, 1.2), pick(fall)); else if (q > .915) put('rock', 1.6, rr(.5, 1.8), C('#b0a08c'), .8); }
+    else if (zo === 'storm') { if (q < .09) put('dead', 3, rr(1.1, 2), null, .4); else if (q < .17) put('pine', 3, rr(.9, 1.4), pick(pinec), .4); else if (q > .9) put('rock', 2.2, rr(.8, 3.2), C('#6f7684'), .8); }
+    else if (zo === 'coral') { if (q < .14) put('coral', 2.6, rr(.8, 2.6), C(['#ff8f7a', '#ffb36a', '#e87ab0', '#8fd6d0', '#f2dc9a'][rnd() * 5 | 0]), .6); else if (q > .95) put('rock', 2, rr(.6, 2), C('#cbbfa4'), .8); }
+    else if (zo === 'fungi') { if (q < .14) put('mush', rr(2, 4), q < .045 ? rr(6, 11) : rr(1.5, 3.4), null, q < .045 ? .2 : .14); else if (q < .3) put('oak', 3.6, rr(1, 1.6), C(['#3c6a6a', '#4b5f86', '#5a5088'][rnd() * 3 | 0]), .42); else if (q > .93) put('bush', 1.4, rr(.7, 1.4), C('#4f7a74')); }
+    else if (zo === 'city') { if (q < .1) put('oak', 4.2, rr(1, 1.5), C(['#c9a84a', '#b8983e', '#a8a04c'][rnd() * 3 | 0]), .42); else if (q > .9) put('bush', 1.5, rr(.6, 1.2), C('#a89c4c')); else if (q > .87) put('rock', 1.7, rr(.5, 1.6), C('#d8c48c'), .8); }
+    else if (zo === 'bone') { if (q < .08) put('dead', 3, rr(1, 1.9), null, .4); else if (q > .9) put('rock', 2.2, rr(.7, 3), C('#a59a8a'), .8); }
+    else if (zo === 'star') { if (q < .1) put('crys', 2.6, rr(.8, 2.6), null, .9); else if (q < .22) put(q < .16 ? 'oak2' : 'pine', 3.4, rr(1, 1.5), C(['#5a78c8', '#6f6ac0', '#4a8ab8'][rnd() * 3 | 0]), .42); else if (q > .93) put('bush', 1.4, rr(.6, 1.2), C('#5f74b8')); }
+    else if (zo === 'dawn') { if (q < .2) put(q < .08 ? 'oak2' : 'oak', rr(3.2, 4.4), rr(1.1, 1.9), C(['#f0ead0', '#e8dfa8', '#cfe0a0'][rnd() * 3 | 0]), .42); else if (q > .92) put('bush', 1.4, rr(.6, 1.2), C('#d8dc98')); }
     else { const e = d > 26 ? .11 : .025; if (q < e) put(q < e * .4 ? 'oak2' : 'oak', 4.2, rr(.95, 1.5), rnd() < .07 ? pink.clone() : pick(greens), .42); else if (q > .94) put('bush', 1.6, rr(.6, 1.2), pick(greens)); else if (q > .925) put('rock', 1.6, rr(.4, 1.3), C('#a8a49a'), .8); }
   }
   // 마을 나무
@@ -406,7 +428,10 @@ const keep = [...Object.values(ALTAR), ...SEALS, ...HERBS, ...Object.values(WAYS
   instChunks(build([cr('#7fd4f4', 2.8, .42, 0, 0, 0, .08), tip('#c4f2ff', 2.8, .42, 0, 0, 0, .08), cr('#62b6ec', 1.8, .3, .55, .1, 0, -.5), tip('#a9e6ff', 1.8, .3, .55, .1, 0, -.5), cr('#8f9cf0', 1.5, .26, -.5, .2, 0, .55), tip('#c9d0ff', 1.5, .26, -.5, .2, 0, .55)]), vcMat, T.crys, 48, 'tree', 160, true, true);
   instChunks(build([['#6f4bb0', '#b48cff'], 0].filter(Boolean).flatMap(([a, b]) => [cr(a, 3, .42, 0, 0, 0, .1), tip(b, 3, .42, 0, 0, 0, .1), cr('#54388c', 1.9, .3, .55, .1, 0, -.5), tip(b, 1.9, .3, .55, .1, 0, -.5), cr(a, 1.5, .26, -.5, .2, 0, .55), tip(b, 1.5, .26, -.5, .2, 0, .55)])), vcMat, T.vio, 48, 'tree', 160, true, true);
   { const g = '#5d7a45', P = [[['p', .24, 2, 10], g, [0, 1.1, 0], null, 1, 1, 2], [['p', .15, .5, 9], g, [.45, 1.1, 0], [0, 0, 1.57], 1, 1, 2], [['p', .15, .7, 9], g, [.72, 1.5, 0], null, 1, 1, 2], [['p', .14, .4, 9], g, [-.4, 1.5, 0], [0, 0, 1.57], 1, 1, 2], [['p', .14, .5, 9], g, [-.62, 1.82, 0], null, 1, 1, 2], [['s', .11, 8, 6], '#d8607a', [0, 2.38, 0], null, [1, .6, 1]]]; for (let i = 0; i < 7; i++) P.push([['b', .05, 2.3, .05, .01], '#48633a', [Math.cos(i * .9) * .225, 1.1, Math.sin(i * .9) * .225], [0, -i * .9, 0], 1, 1, 2]); instChunks(build(P), vcMat, T.cact, 48, 'tree', 150, true, true); }
-  instChunks(build([[['c', .1, .15, .7, 9], '#f3e6cf', [0, .3, 0]], [['h', .48], '#e2573f', [0, .55, 0], null, [1, .8, 1]], [['s', .08, 7, 5], '#fff4e4', [.22, .88, .1]], [['s', .07, 7, 5], '#fff4e4', [-.2, .88, .16]], [['s', .07, 7, 5], '#fff4e4', [0, .9, -.22]]]), vcMat, T.mush, 48, 'tree', 70, true, true);
+  { const P = [[['c', .1, .2, 1, 8], '#ffffff', [0, .4, 0], null, 1, 1, 5]]; for (let i = 0; i < (LITE ? 5 : 7); i++) { const a = i * (LITE ? 1.26 : .9), h = .7 + (i % 3) * .25, l = .5 + (i % 2) * .2; P.push([['c', .045, .09, h, 7], '#ffffff', [Math.cos(a) * l * .42, .75 + h * .3, Math.sin(a) * l * .42], [Math.sin(a) * .7, 0, -Math.cos(a) * .7], 1, 1, 5], [['c', .03, .05, h * .7, 6], '#ffffff', [Math.cos(a) * l * .95, 1.1 + h * .5, Math.sin(a) * l * .95], [Math.sin(a) * .2, 0, -Math.cos(a) * .2], 1, 1, 5], [['s', .07, 7, 5], '#ffffff', [Math.cos(a) * l, 1.12 + h * .85, Math.sin(a) * l], null, 1, 1, 5]); } const g = build(P), K = g.attributes.color, p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = clamp(p.getY(i) * .5 + .45, .4, 1.04); K.setXYZ(i, t, t, t); } instChunks(g, rockMat, T.coral, 48, 'tree', 130, true, true); }
+  instChunks(build([[['c', .1, .15, .7, 9], '#f3e6cf', [0, .3, 0]], [['h', .48], '#e2573f', [0, .55, 0], null, [1, .8, 1]], [['s', .08, 7, 5], '#fff4e4', [.22, .88, .1]], [['s', .07, 7, 5], '#fff4e4', [-.2, .88, .16]], [['s', .07, 7, 5], '#fff4e4', [0, .9, -.22]]]), vcMat, T.mush.filter(o => o.s <= 3.4), 48, 'tree', 70, true, true);
+
+  instChunks(build([[['c', .09, .15, .9, 12], '#e9dcc6', [0, .35, 0], null, 1, 1, 14], [['t', .1, .025, 16], '#d8c8ae', [0, .6, 0], [1.57, 0, 0], 1, 1, 2], [['h', .5], '#6f5ab8', [0, .66, 0], null, [1, .72, 1]], [['c', .49, .42, .03, 18], '#c8b8e8', [0, .655, 0], null, 1, 1.12], ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => [['s', .05 + i % 3 * .018, 8, 6], '#a8f0e0', [Math.cos(i * 2.4) * (.12 + i * .035), .99 - i * .032, Math.sin(i * 2.4) * (.12 + i * .035)], null, [1, .5, 1], 1.35])]), vcMat, T.mush.filter(o => o.s > 3.4), 48, 'tree', 190, true, true);
 
   // 풀
   const P = [], N = [], Kc = [], I = []; for (let b = 0; b < 9; b++) { const a = b * .7 + rnd(), ox = Math.cos(a) * rr(.03, .36), oz = Math.sin(a) * rr(.03, .36), h = rr(.3, .72), w = .031, lx = Math.cos(a) * .22, lz = Math.sin(a) * .22, px = -Math.sin(a) * w, pz = Math.cos(a) * w, q = P.length / 3; P.push(ox - px, 0, oz - pz, ox + px, 0, oz + pz, ox + lx * .4 - px * .8, h * .55, oz + lz * .4 - pz * .8, ox + lx * .4 + px * .8, h * .55, oz + lz * .4 + pz * .8, ox + lx, h, oz + lz); for (let k = 0; k < 5; k++) N.push(0, 1, 0); [.5, .5, .85, .85, 1.04].forEach(v => Kc.push(Math.min(v, 1.04), Math.min(v * 1.02, 1.04), v * .78)); I.push(q, q + 1, q + 2, q + 1, q + 3, q + 2, q + 2, q + 3, q + 4); }
@@ -417,8 +442,8 @@ const keep = [...Object.values(ALTAR), ...SEALS, ...HERBS, ...Object.values(WAYS
   const fill = (S, ci, cj) => {
     let q = ((ci * 73856093) ^ (cj * 19349663)) >>> 0 || 1; const R = () => { q = (Math.imul(q, 1664525) + 1013904223) >>> 0; return q / 4294967296; }, x0 = ci * GC, z0 = cj * GC; let n = 0, f = 0, hs = 0;
     for (let i = 0; i < 205 && n < CAP; i++) {
-      const x = x0 + R() * GC, z = z0 + R() * GC, h = getH(x, z); if (h < 1.7 || h > 18) continue; const zo = zoneAt(x, z), Z = ZONES[zo]; if (zo === 'volcano' || zo === 'abyss') continue; if (pathD(x, z) < 3) continue;
-      if (zo === 'village' && Math.hypot(x, z - 100) < 12.5 || Z.raid && Math.hypot(x - Z.x, z - Z.z) < 27) continue; if ((zo === 'snow' || zo === 'glacier' || zo === 'desert') && R() < .87) continue; if (slope(x, z) > .6) continue; const no = noise(x * .12, z * .12); if (R() > .45 + no) continue;
+      const x = x0 + R() * GC, z = z0 + R() * GC, h = getH(x, z); if (h < 1.7 || h > 18) continue; const zo = zoneAt(x, z), Z = ZONES[zo]; if (zo === 'volcano' || zo === 'abyss' || zo === 'bone') continue; if (pathD(x, z) < 3) continue;
+      if (zo === 'village' && Math.hypot(x, z - 100) < 12.5 || Z.raid && Math.hypot(x - Z.x, z - Z.z) < 27) continue; if ((zo === 'snow' || zo === 'glacier' || zo === 'desert' || zo === 'coral') && R() < .87) continue; if (slope(x, z) > .6) continue; const no = noise(x * .12, z * .12); if (R() > .45 + no) continue;
       const s = .75 + R() * .45, sy = (.6 + R() * .45) * (.65 + no * .8) * (zo === 'swamp' ? 1.35 : 1); mx.compose(_v.set(x, h - .03, z), _q.setFromEuler(_e.set(0, R() * 6.28, 0)), _s.set(s, sy, s)); S.g.mesh.setMatrixAt(n, mx); S.g.mesh.setColorAt(n++, groundCol(x, z, tc).multiplyScalar(1.1 + R() * .35)); hs += h;
       if (Z.g !== '#dfe6ee' && zo !== 'glacier' && zo !== 'desert' && noise(x * .09 + 50, z * .09) > .62 && R() < .22 && f < CAP) { const k = .45 + R() * .27; mx.compose(_v.set(x + .3, h, z), _q.setFromEuler(_e.set(0, R() * 6, 0)), _s.set(k, k, k)); S.f.mesh.setMatrixAt(f, mx); S.f.mesh.setColorAt(f++, fc[(noise(x * .03, z * .03 + 20) * 7 + R() * 1.6 | 0) % 5]); }
     }
@@ -485,13 +510,31 @@ for (const k of RZ) {
   const [gx, gz] = toward(k, 30, 0); prop([[['c', .38, .46, 6.4, 10], a, [-3.4, 3, 0], null, 1, 1, 5], [['c', .38, .46, 6.4, 10], a, [3.4, 3, 0], null, 1, 1, 5], [['b', 9.6, .5, .8, .1], b, [0, 6.3, 0], null, 1, 1, 5], [['b', 7.6, .4, .5, .08], a, [0, 5.1, 0], null, 1, 1, 5], [['o', .4], e, [0, 5.7, .5], null, [1, 1.2, 1], 1.8]], gx, gz, t0); for (const s of [-1, 1]) addCol(gx + Math.cos(t0) * 3.4 * s, gz - Math.sin(t0) * 3.4 * s, .6);
   const [x, z] = ALTAR[k], m = altars[k] = new THREE.Mesh(build([[['c', 1.7, 2, .4, 8], b, [0, .15, 0], null, 1, 1, 6], [['c', .7, 1, 1.1, 8], a, [0, .85, 0], null, 1, 1, 6], [['c', 1, .8, .25, 8], b, [0, 1.5, 0], null, 1, 1, 6], [['o', .5], e, [0, 2.6, 0], null, [1, 1.5, 1], 1.9], ...[0, 1, 2, 3].map(i => [['k', .16, .9, 4], a, [Math.cos(i * 1.571) * .95, 1.8, Math.sin(i * 1.571) * .95], null, 1, 1, 5])]), vcMat); m.position.set(x, getH(x, z), z); m.castShadow = true; scene.add(m); addCol(x, z, 1.5);
 }
-const CHESTS = []; { let q = 4242; const R = () => { q = q * 16807 % 2147483647; return q / 2147483647; }; for (let g = 0; g < 4000 && CHESTS.length < 32; g++) { const x = (R() - .5) * 660, z = (R() - .5) * 660, o = ZONES[zoneAt(x, z)]; if (getH(x, z) < 2 || slope(x, z) > .4 || pathD(x, z) < 9 || o.raid && Math.hypot(x - o.x, z - o.z) < 36 || o === ZONES.village && Math.hypot(x, z - 100) < 34 || CHESTS.some(c => Math.hypot(c[0] - x, c[1] - z) < 62)) continue; const v = { x, z }; collide(v, 1.6); if (Math.hypot(v.x - ZONES.volcano.x, v.z - ZONES.volcano.z) < 42) continue; CHESTS.push([v.x, v.z]); } }
+/* 바깥땅: 야영지와 지역마다 다른 유적 */
+for (const k of OZ) {
+  const o = ZONES[k], [cx, cz] = CAMP[k], a0 = Math.atan2(-o.x, -o.z), at = (d, a) => toward(k, d, a), T2 = { maple: '#c8503c', storm: '#5a6fa8', coral: '#3f7f94', fungi: '#6f86b8', city: '#d07a3c', bone: '#85603f', star: '#5a6fa8', dawn: '#5f8f6a' }[k];
+  { const x = cx + Math.cos(a0) * 5, z = cz - Math.sin(a0) * 5; prop(tent(T2), x, z, a0 + 1.9); addCol(x, z, 1.5); const f = [cx - Math.cos(a0) * 3.4, cz + Math.sin(a0) * 3.4]; prop(fire, ...f); FIRES.push(f); }
+  const put = (P, x, z, ry, s, c) => { if (pathD(x, z) < 3.6 || getH(x, z) < .8) return; prop(P, x, z, ry, s); if (c) addCol(x, z, c * s); }, ring = (n, d, f) => { for (let i = 0; i < n; i++) { const a = (i + .5) / n * 6.2832, [x, z] = at(d, a); f(i, x, z, a0 + a); } };
+  const [lx, lz] = LAIR[k], lair = (n, f) => { for (let i = 0; i < n; i++) { const a = i / n * 6.2832; f(i, lx + Math.sin(a) * 17, lz + Math.cos(a) * 17, a); } };
+  if (k === 'maple') { const gate = [[['c', .3, .38, 5.6, 10], '#a5402f', [-2.6, 2.6, 0], null, 1, 1, 4], [['c', .3, .38, 5.6, 10], '#a5402f', [2.6, 2.6, 0], null, 1, 1, 4], [['b', 7.4, .42, .6, .08], '#a5402f', [0, 5.4, 0], null, 1, 1, 4], [['b', 8, .22, .8, .06], '#3b2d2f', [0, 5.72, 0], null, 1, 1, 12], [['b', 5.8, .32, .4, .05], '#a5402f', [0, 4.3, 0], null, 1, 1, 4]]; for (const d of [50, 24, -6]) { const [x, z] = at(d, 0); prop(gate, x, z, a0, 1); for (const q of [-2.6, 2.6]) addCol(x + Math.cos(a0) * q, z - Math.sin(a0) * q, .5); } lair(8, (i, x, z) => put([[['b', .9, .3, .9, .05], '#8b857c', [0, .1, 0]], [['c', .18, .24, 1, 8], '#8b857c', [0, .7, 0]], [['b', .7, .55, .7, .06], '#ffd98a', [0, 1.45, 0], null, 1, 1.5], [['k', .8, .5, 4], '#6f665d', [0, 1.95, 0], [0, .785, 0], 1, 1, 6]], x, z, 0, 1.2, .5)); }
+  if (k === 'storm') ring(12, 40, (i, x, z, a) => { const P = i % 2 ? [[['k', 1.1, 8, 5], '#4a5058', [0, 3.6, 0], [0, .4, .04], 1, 1, 5], [['c', .05, .05, 2.4, 6], '#c9ced2', [0, 8.3, 0], null, 1, 1, 3], [['o', .4], '#ffe97a', [0, 9.6, 0], null, [1, 1.4, 1], 2], [['d', .9], '#59616b', [1, .2, .4], null, 1, 1, 5]] : [[['d', 2], '#59616b', [0, .9, 0], null, [1, 1.3, .8], 1, 5], [['d', 1.1], '#4a5058', [1.7, .3, .6], null, 1, 1, 5]]; put(P, x + Math.sin(i * 9) * 8, z + Math.cos(i * 7) * 8, a, 1, i % 2 ? .9 : 1.7); });
+  if (k === 'coral') { const P = [[['w', '-3:0 3:0 2:2.4 -2.4:2.8', 1.4], '#6d4a35', [0, .2, 0], [.15, 0, .2], 1, 1, 4]]; for (let i = 0; i < 6; i++) P.push([['b', .2, 3 - i * .25, .2, .04], '#85603f', [-3 + i * 1.3, 1.5, 1], [.35, 0, .1], 1, 1, 4], [['b', .2, 2.6 - i * .2, .2, .04], '#85603f', [-3 + i * 1.3, 1.3, -1], [-.35, 0, .1], 1, 1, 4]); P.push([['c', .14, .2, 7, 8], '#5d4030', [.4, 3.4, 0], [0, 0, -.45], 1, 1, 4], [['b', 3, 1.8, .05, .02], '#e6dcc4', [2.3, 4.6, .1], [0, 0, -.45], 1, 1, 2]); const [x, z] = at(46, 1.9); prop(P, x, z, 1.2, 1.4); addCol(x, z, 3.2); ring(9, 30, (i, x, z) => put([[['t', .8, .3, 14, 4.2], '#f2e2cc', [0, .5, 0], [0, 0, i], [1, 1, .8], 1, 5], [['s', .45, 10, 8], '#e8b8a8', [.3, .4, .1], null, 1, 1, 5]], x, z, i * 2, .9 + i % 3 * .5, .7)); }
+  if (k === 'city') { const g1 = '#d8bd78', g2 = '#a88a48', w = '#cdbb9d'; ring(18, 36, (i, x, z, a) => put([[['b', 1.9, .5, 1.9, .1], g2, [0, .15, 0], null, 1, 1, 6], [['c', .6, .72, [8, 3.4, 8, 5.5][i % 4], 12], w, [0, [4.2, 1.9, 4.2, 2.9][i % 4], 0], null, 1, 1, 6], ...(i % 2 ? [] : [[['b', 1.9, .45, 1.9, .1], g1, [0, 8.4, 0], null, 1, 1, 3], [['s', .5, 10, 8], g1, [0, 9.1, 0], null, 1, 1.1, 3]])], x, z, a, 1, .9)); for (const [d, a, s] of [[46, 1.2, 1], [50, 2.2, 1.25], [47, 3.1, 1.1], [50, 4.2, 1.2], [46, 5.2, 1]]) { const [x, z] = at(d, a); put([[['b', 8, 6, 7, .2], w, [0, 2.8, 0], null, 1, 1, 6], [['b', 6.2, 4, 5.4, .2], '#c7b596', [0, 7.6, 0], null, 1, 1, 6], [['h', 2.7], g1, [0, 9.5, 0], null, [1, .9, 1], 1, 3], [['c', .1, .2, 1.8, 8], g1, [0, 12.6, 0], null, 1, 1, 3], [['b', 2, 3.2, .3, .05], '#5d4030', [0, 1.7, 3.5], null, 1, 1, 4], ...[-2.6, 2.6].map(q => [['b', .9, 1.5, .2, .04], '#ffdf8f', [q, 3.4, 3.5], null, 1, 1.3]), ...[-1.4, 1.4].map(q => [['b', .8, 1.3, .2, .04], '#ffdf8f', [q, 7.9, 2.7], null, 1, 1.3]), [['b', 8.4, .4, 7.4, .1], g2, [0, 5.9, 0], null, 1, 1, 3]], x, z, a0 + a + Math.PI, s, 4.2); } }
+  if (k === 'bone') { const b = '#e6dcc6'; const rib = [[['t', 3.4, .3, 16, 2.5], b, [0, .4, 0], [0, 0, .32], [1, 1.35, 1], 1, 5]]; for (let i = 0; i < 7; i++) { const [x, z] = at(44 - i * 5.5, .75 - i * .02); prop(rib, x, z, a0 + .3, 1.25 - Math.abs(i - 3) * .12); } const [x, z] = at(52, .78); put([[['d', 2.2], b, [0, 1.8, 0], null, [1, .85, 1.2], 1, 5], [['b', 2.2, 1.2, 3, .3], b, [0, 1, 2.6], null, 1, 1, 5], [['s', .55, 10, 8], '#2b2226', [.9, 2.1, 1.7]], [['s', .55, 10, 8], '#2b2226', [-.9, 2.1, 1.7]], [['k', .4, 2.8, 8], b, [1.4, 3.3, -.8], [-.7, 0, -.4], 1, 1, 5], [['k', .4, 2.8, 8], b, [-1.4, 3.3, -.8], [-.7, 0, .4], 1, 1, 5]], x, z, a0, 1.3, 2.4); lair(10, (i, x, z, a) => put([[['k', .5, 4.6, 7], b, [0, 2, 0], [.28, 0, 0], 1, 1, 5], [['d', .6], '#8b857c', [.5, .1, .3], null, 1, 1, 5]], x, z, a + Math.PI, 1, .6)); }
+  if (k === 'star') ring(14, 37, (i, x, z, a) => { const c = ['#9fb8ff', '#ffe9a0', '#c8a0ff'][i % 3]; put([[['c', .9, 1.2, .5, 7], '#565f70', [0, .15, 0], null, 1, 1, 6], [['o', .6], c, [0, 2.6 + i % 3 * .6, 0], null, [1, 1.5, 1], 1.9], ...[0, 1, 2, 3].map(j => [['k', .18, .8, 4], '#6f7898', [Math.cos(j * 1.571) * .8, .7, Math.sin(j * 1.571) * .8], null, 1, 1, 5])], x + Math.sin(i * 5) * 7, z + Math.cos(i * 3) * 7, a, 1 + i % 2 * .35, .9); });
+  if (k === 'dawn') { const m = '#e8e2d2', g1 = '#d8bd78'; ring(16, 30, (i, x, z, a) => put([[['b', 1.8, .5, 1.8, .1], m, [0, .15, 0], null, 1, 1, 6], [['c', .5, .6, 7, 14], m, [0, 3.7, 0], null, 1, 1, 7], [['b', 1.6, .4, 1.6, .1], g1, [0, 7.3, 0], null, 1, 1, 3], [['o', .42], '#fff0a8', [0, 8.3, 0], null, [1, 1.4, 1], 1.7]], x, z, a, 1, .8)); const [x, z] = at(-47, 0); prop([[['c', 4.6, 5.2, .6, 20], m, [0, .2, 0], null, 1, 1, 6], [['c', 3.4, 3.8, .6, 20], m, [0, .7, 0], null, 1, 1, 6], [['t', 3.6, .4, 32], g1, [0, 5.4, 0], null, 1, 1, 3], [['o', 1.5], '#fff0a8', [0, 5.4, 0], null, [1, 1.4, 1], 1.6]], x, z, a0, 1.3); addCol(x, z, 5); }
+}
+for (const k of OZ) for (const L of [RELIC[k], [CAMP[k]]]) for (const p of L) { const v = { x: p[0], z: p[1] }; for (let i = 0; i < 4; i++) collide(v, 1.3); p[0] = v.x; p[1] = v.z; }
+const relicGeo = build([[['c', .55, .7, .3, 7], '#8b857c', [0, .1, 0], null, 1, 1, 6], [['o', .34], '#fff0a8', [0, 1.15, 0], null, [1, 1.5, 1], 1.9], [['t', .5, .035, 24], '#d8bd78', [0, 1.15, 0], [1.2, .3, 0], 1, 1.25]]);
+const CHESTS = []; { let q = 4242; const R = () => { q = q * 16807 % 2147483647; return q / 2147483647; }; for (let g = 0; g < 4000 && CHESTS.length < 32; g++) { const x = (R() - .5) * 660, z = (R() - .5) * 660, o = ZONES[zoneAt(x, z)]; if (getH(x, z) < 2 || slope(x, z) > .4 || pathD(x, z) < 9 || o.raid && Math.hypot(x - o.x, z - o.z) < 36 || o === ZONES.village && Math.hypot(x, z - 100) < 34 || CHESTS.some(c => Math.hypot(c[0] - x, c[1] - z) < 62)) continue; const v = { x, z }; collide(v, 1.6); if (Math.hypot(v.x - ZONES.volcano.x, v.z - ZONES.volcano.z) < 42) continue; CHESTS.push([v.x, v.z]); }
+  for (let g = 0; g < 9000 && CHESTS.length < 80; g++) { const x = (R() - .5) * 1380, z = (R() - .5) * 1380, k = zoneAt(x, z), o = ZONES[k]; if (Math.abs(x) < 350 && Math.abs(z) < 350 || getH(x, z) < 2 || slope(x, z) > .4 || pathD(x, z) < 9 || o.out && Math.hypot(x - LAIR[k][0], z - LAIR[k][1]) < 20 || CHESTS.some(c => Math.hypot(c[0] - x, c[1] - z) < 72)) continue; const v = { x, z }; collide(v, 1.6); CHESTS.push([v.x, v.z]); } }
 const chestGeo = [0, 1].map(on => build([[['b', 1.1, .6, .75, .06], '#6d4a35', [0, .3, 0], null, 1, 1, 4], [['b', 1.14, .1, .8, .02], '#b08f4c', [0, .56, 0], null, 1, 1, 3], ...[-.4, .4].map(x => [['b', .1, .64, .8, .02], '#b08f4c', [x, .31, 0], null, 1, 1, 3]), ...(on ? [[['b', 1.1, .12, .75, .05], '#6d4a35', [0, .92, -.46], [-1.25, 0, 0], 1, 1, 4]] : [[['b', 1.12, .3, .77, .12], '#7c5236', [0, .72, 0], null, 1, 1, 4], [['b', .2, .24, .08, .02], '#e0bd62', [0, .58, .41], null, 1, 1.15, 3]])]));
 const chestM = CHESTS.map(([x, z], i) => { const m = new THREE.Mesh(chestGeo[0], vcMat); m.position.set(x, getH(x, z), z); m.rotation.y = i * 1.7; m.castShadow = true; scene.add(m); addCol(x, z, .7); return m; });
 for (const k in statics) {
   const L = statics[k]; let n = 0; L.forEach(g => n += g.attributes.position.count); const o = {}; for (const a of ['position', 'normal', 'color', 'mt']) { o[a] = new Float32Array(n * (a === 'mt' ? 1 : 3)); let i = 0; L.forEach(g => { o[a].set(g.attributes[a].array, i); i += g.attributes[a].array.length; }); }
   const m = new THREE.Mesh(pack(o.position, o.normal, o.color, o.mt), vcMat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m); m.geometry.computeBoundingSphere(); const b = m.geometry.boundingSphere; chunks.push({ x: b.center.x, z: b.center.z, r: b.radius, mesh: m, kind: 'st', far: 250 });
 }
+const relics = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(relicGeo, vcMat); m.visible = false; m.castShadow = true; scene.add(m); return m; });
 // 순간이동석, 봉인석, 달빛초
 const wayGeo = build([[['c', 1.2, 1.4, .35, 8], '#8d98a0', [0, .15, 0]], [['b', .8, 2.5, .5, .12], '#aab6bd', [0, 1.5, 0]], [['b', .46, 1.5, .56, .05], '#3fe0d0', [0, 1.6, 0], null, 1, 1.7]]), ways = {};
 for (const k in WAYS) { const [x, z] = WAYS[k], m = ways[k] = new THREE.Mesh(wayGeo, vcMat); m.position.set(x, getH(x, z), z); m.rotation.y = .5; m.castShadow = true; scene.add(m); addCol(x, z, .9); }

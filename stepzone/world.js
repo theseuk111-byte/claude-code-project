@@ -152,6 +152,10 @@ export function buildAvatar() {
 export function setForm(a, kind) {
   a.forms ??= {}; if (!kind && !a.form) return;
   for (const k in a.forms) { a.forms[k].on = false; for (const p of a.forms[k].parts) p.visible = false; } a.pack.visible = kind < 2; restArms(a);
+  if (kind === 4) {
+    const f = a.form = a.forms[4] ??= buildSukuna(a, true); f.on = true; for (const p of f.parts) p.visible = true; a.tag.position.y = 2.75; for (const p of [...f.palms, f.arrow]) p.visible = false;
+    a.suit.color.set('#34353f'); a.suit.emissive.set('#0c0c12'); a.dark.color.set('#1c1d25'); a.dark.emissive.set('#060609'); a.visor.color.set('#f3d3bd'); a.visor.metalness = 0; a.visor.roughness = .7; a.visor.emissive.set('#000000'); return;
+  }
   if (kind === 3) {
     const f = a.form = a.forms[3] ??= buildSukuna(a); f.on = true; for (const p of f.parts) p.visible = true; a.tag.position.y = 2.3; for (const p of [...f.palms, f.arrow]) p.visible = false;
     a.suit.color.set('#4a3a48'); a.suit.emissive.set('#140c12'); a.dark.color.set('#241b22'); a.dark.emissive.set('#080406'); a.visor.color.set('#eebb9c'); a.visor.metalness = 0; a.visor.roughness = .7; a.visor.emissive.set('#000000'); return;
@@ -186,8 +190,9 @@ function buildGojo(a) {
   return { kind: 2, parts, up, down, mask, eyes, sign, orbs, on: true };
 }
 // 스쿠나: 짧게 선 분홍 머리, 네 개의 붉은 눈, 얼굴의 검은 문양, 붉은 목도리와 검은 옷
-function buildSukuna(a) {
-  const std = (color, glow = '#000000', rough = .75) => new THREE.MeshStandardMaterial({ color, emissive: glow, roughness: rough }), skin = std('#f2c3a2', '#34221a'), hair = std('#f0788a', '#58202c', .65), shade = std('#c94a60', '#40121c', .65), under = std('#3b1820'), ink = new THREE.MeshBasicMaterial({ color: '#2a070c' }), red = std('#c8202a', '#3c060a', .85), deep = std('#96141e', '#2a0407', .85), coat = std('#4a3a48', '#140c12');
+// dark: 메구나. 뒤로 넘긴 검은 머리, 콧등의 검은 무늬, 흰 깃을 덧댄 검은 옷, 머리 위 마허라의 바퀴
+function buildSukuna(a, dark = false) {
+  const std = (color, glow = '#000000', rough = .75) => new THREE.MeshStandardMaterial({ color, emissive: glow, roughness: rough }), skin = dark ? std('#f3d3bd', '#3a2c24') : std('#f2c3a2', '#34221a'), hair = dark ? std('#20212b', '#08080d', .5) : std('#f0788a', '#58202c', .65), shade = dark ? std('#4a4d60', '#12131a', .45) : std('#c94a60', '#40121c', .65), under = std(dark ? '#17181f' : '#3b1820'), ink = new THREE.MeshBasicMaterial({ color: '#2a070c' }), red = std('#c8202a', '#3c060a', .85), deep = std('#96141e', '#2a0407', .85), coat = dark ? std('#34353f', '#0c0c12') : std('#4a3a48', '#140c12');
   const parts = [], B = (x, y, z) => new THREE.BoxGeometry(x, y, z), put = (p, geo, m, x, y, z, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.z = rz; o.castShadow = true; p.add(o); return o; }, group = (p, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); parts.push(g); return g; };
   const face = group(a.head), F = -.2165; put(face, B(.37, .35, .43), skin, 0, .205, 0); put(face, B(.03, .05, .03), skin, 0, .18, -.225); for (const k of [-1, 1]) put(face, B(.04, .08, .07), skin, k * .195, .2, .02);
   for (const k of [-1, 1]) {
@@ -197,21 +202,31 @@ function buildSukuna(a) {
   }
   put(face, B(.009, .045, .01), ink, 0, .34, F); put(face, B(.07, .011, .032), ink, 0, .172, -.226); put(face, B(.11, .01, .01), ink, 0, .09, F);
   put(face, B(.385, .13, .36), under, 0, .33, .045); put(face, B(.395, .07, .45), hair, 0, .41, .005);
-  for (let i = 0; i < 30; i++) { const q = i * 2.4, s = Math.sqrt((i + .5) / 30), x = Math.cos(q) * s * .18, z = Math.sin(q) * s * .2, l = .13 + (1 - s) * .07 + (i % 3) * .02, d = new THREE.Vector3(x * 2.6, 1, z * 2 + .25).normalize(), o = put(face, new THREE.ConeGeometry(.06, l, 5), i % 4 ? hair : shade, x + d.x * l / 2, .43 + d.y * l / 2, z + d.z * l / 2); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); }
-  const body = group(a.root), ring = (r, w, y, m, tilt) => { const o = put(body, new THREE.TorusGeometry(r, w, 8, 20), m, 0, y, .02); o.rotation.x = Math.PI / 2 + tilt; return o; }; ring(.25, .07, 1.33, red, .12); ring(.21, .05, 1.385, deep, .1);
+  for (let i = 0; i < 30; i++) { const q = i * 2.4, s = Math.sqrt((i + .5) / 30), x = Math.cos(q) * s * .18, z = Math.sin(q) * s * .2, l = .13 + (1 - s) * .07 + (i % 3) * .02 + (dark ? .07 : 0), d = (dark ? new THREE.Vector3(x * 3.4, .62, z * 2 + .75) : new THREE.Vector3(x * 2.6, 1, z * 2 + .25)).normalize(), o = put(face, new THREE.ConeGeometry(.06, l, 5), i % 4 ? hair : shade, x + d.x * l / 2, .43 + d.y * l / 2, z + d.z * l / 2); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); }
+  let spin = null;
+  if (dark) {
+    for (let i = 0; i < 18; i++) { const k = i % 2 ? 1 : -1, n = i >> 1, l = .17 + (n % 3) * .05, x = k * (.19 - (n % 3) * .06), y = .24 + (n / 3 | 0) * .09, z = .14 + (n % 3) * .04, d = new THREE.Vector3(k * (1 - (n % 3) * .35), .1 - (n % 2) * .35, .8).normalize(), o = put(face, new THREE.ConeGeometry(.055, l, 5), n % 4 ? hair : shade, x + d.x * l / 2, y + d.y * l / 2, z + d.z * l / 2); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); }
+    put(face, B(.1, .014, .016), ink, 0, .208, F); put(face, B(.05, .03, .018), ink, 0, .202, F);
+    const gold = std('#ffc21f', '#6b4300', .35); gold.metalness = .2; const top = group(a.head, 0, .88, .02); top.rotation.x = .38; spin = buildWheel(top, gold);
+    const white = std('#f1f1ec', '#3c3c40'), inner = std('#15161c'), robe = group(a.root);
+    put(robe, B(.25, .17, .27), inner, 0, 1.4, 0); put(robe, B(.6, .2, .38), coat, 0, 1.22, 0); put(robe, B(.575, .5, .36), coat, 0, .98, 0); put(robe, B(.16, .5, .02), inner, 0, 1.1, -.19);
+    for (const k of [-1, 1]) { put(robe, B(.1, .5, .03), white, k * .115, 1.11, -.196, k * -.2); put(robe, B(.1, .05, .3), white, k * .165, 1.335, -.03); } put(robe, B(.6, .1, .4), white, 0, .78, 0); put(robe, B(.62, .02, .41), inner, 0, .78, 0);
+  }
+  const body = dark ? new THREE.Group() : group(a.root), ring = (r, w, y, m, tilt) => { const o = put(body, new THREE.TorusGeometry(r, w, 8, 20), m, 0, y, .02); o.rotation.x = Math.PI / 2 + tilt; return o; }; ring(.25, .07, 1.33, red, .12); ring(.21, .05, 1.385, deep, .1);
   const hood = put(body, new THREE.SphereGeometry(.2, 14, 10), red, 0, 1.34, .24); hood.scale.set(1.15, .85, .6); for (const k of [-1, 1]) put(body, B(.07, .2, .03), k > 0 ? red : deep, k * .07, 1.22, -.215, k * .12);
   put(body, B(.6, .2, .38), coat, 0, 1.22, 0); put(body, B(.575, .5, .36), coat, 0, .98, 0); put(body, B(.62, .07, .4), std('#1d151b'), 0, .74, 0);
   const fists = [], palms = []; for (const [arm, len, k] of [[a.ra, .5, 1], [a.la, .58, -1]]) {
     const g = group(arm, 0, 0, -len / 2), p = group(arm, 0, 0, -len / 2); put(g, B(.12, .12, .12), skin, 0, 0, -.06); put(p, B(.05, .11, .1), skin, 0, 0, -.05); for (let i = 0; i < 4; i++) { put(p, B(.034, .024, .15), skin, 0, -.04 + i * .027, -.17); put(p, B(.036, .016, .03), ink, 0, -.04 + i * .027, -.235); }
     for (const z of [.005, .035]) for (const h of [g, p]) put(h, B(.148, .148, .012), z > .01 ? std('#1d151b') : ink, 0, 0, z); fists.push(g); palms.push(p);
   }
-  const arrow = buildFuga(); a.root.add(arrow); parts.push(arrow); return { kind: 3, parts, fists, palms, arrow, on: true };
+  const arrow = buildFuga(); a.root.add(arrow); parts.push(arrow); return { kind: dark ? 4 : 3, parts, fists, palms, arrow, spin, turn: 0, on: true };
 }
 function liveSukuna(a, t) {
   const f = a.form, c = a.cast && t < a.cast.until + .4 ? a.cast : null, pray = !!c && c.n === 3; restArms(a); for (const p of f.palms) p.visible = pray; for (const p of f.fists) p.visible = !pray; f.arrow.visible = false;
   const punch = Math.sin((a.swing ?? 0) * Math.PI); (a.side > 0 ? a.la : a.ra).position.z -= punch * .32; if (!c) return;
   const q = (t - c.at) / Math.max(.3, c.until - c.at);
   if (pray) { const k = Math.min(1, q * 4), x = .118 + (1 - k) * .15; a.arms.rotation.x = 0; a.ra.position.set(x, -.21, -.42); a.ra.rotation.set(1.4, .24, 0); a.la.position.set(-x - .01, -.25, -.42); a.la.rotation.set(1.4, -.24, 0); }
+  else if (c.n === 2 && f.kind === 4) { const k = Math.min(1, q * 4) * (q > 1 ? Math.max(0, 1 - (q - 1) * 4) : 1); a.arms.rotation.x = .12; a.ra.position.set(.3 - k * .17, -.05 + k * .07, -.2 - k * .2); a.ra.rotation.set(0, .25 + k * .1, 0); a.la.position.set(-.18 + k * .03, -.08 + k * .1, -.28 - k * .1); a.la.rotation.set(0, -.55 + k * .2, 0); }  // 두 주먹을 맞대고 마허라를 부른다
   else if (c.n === 2) { const k = Math.min(1, q * 3); a.arms.rotation.x = .05; a.la.position.set(-.16, .02, -.42); a.la.rotation.set(0, -.15, 0); a.ra.position.set(.26, .03, -.2 + k * .16); a.ra.rotation.set(0, .3, 0); f.arrow.visible = q < 1; f.arrow.position.set(.02, 1.34, -.75); f.arrow.scale.set(1, 1, 1).multiplyScalar(.15 + .55 * Math.min(1, q * 1.4)); flicker(f.arrow, t); }
   else if (q < 1.2) { a.ra.position.z -= .2; a.ra.rotation.y = .7; a.arms.rotation.x += .1; }
 }
@@ -222,6 +237,16 @@ export function buildFuga() {
   const rod = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, 1.7, 8), hot); rod.rotation.x = Math.PI / 2; g.add(rod); cone(.13, .55, hot, 0, 0, -1.05); cone(.19, .75, out, 0, 0, -.95); cone(.07, 1.7, mid, 0, 0, .1, true); cone(.11, 2, dark, 0, 0, .25, true);
   const licks = []; for (let i = 0; i < 14; i++) { const b = i * 2.4, r = .05 + (i % 3) * .035; licks.push(cone(.045, .45 + (i % 4) * .12, [mid, out, dark][i % 3], Math.cos(b) * r, Math.sin(b) * r, -.6 + i * .12, true)); } g.userData.licks = licks; return g;
 }
+// 누에: -Z로 날아가는 가면 쓴 새. 몸에 번개가 흐른다
+export function buildNue() {
+  const g = new THREE.Group(), std = (color, glow) => new THREE.MeshStandardMaterial({ color, emissive: glow, roughness: .8, side: THREE.DoubleSide }), fur = std('#c9772e', '#4a2408'), pale = std('#f4efe2', '#4a463c'), ink = std('#17161a', '#000000'), volt = fireMat('#ffe94a'), put = (p, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); p.add(o); return o; };
+  put(g, new THREE.SphereGeometry(.34, 12, 10), fur, 0, 0, .1).scale.set(.9, .8, 1.5); put(g, new THREE.SphereGeometry(.26, 12, 10), pale, 0, .1, -.5).scale.set(1, 1, .8); put(g, new THREE.ConeGeometry(.07, .22, 6), ink, 0, .04, -.76).rotation.x = -Math.PI / 2;
+  for (const k of [-1, 1]) { put(g, new THREE.SphereGeometry(.07, 8, 6), ink, k * .1, .16, -.68); put(g, new THREE.ConeGeometry(.05, .2, 5), ink, k * .15, .36, -.45).rotation.z = -k * .5; }
+  const tail = new THREE.Shape(); tail.moveTo(-.1, 0); tail.lineTo(-.3, .8); tail.lineTo(0, .65); tail.lineTo(.3, .8); tail.lineTo(.1, 0); put(g, new THREE.ShapeGeometry(tail), fur, 0, 0, .45).rotation.x = Math.PI / 2;
+  const wings = [-1, 1].map(k => { const w = new THREE.Group(); w.position.set(k * .2, .1, 0); g.add(w); const s = new THREE.Shape(); s.moveTo(0, -.35); s.lineTo(k * .8, -.55); s.lineTo(k * 1.7, -.1); s.lineTo(k * 1.35, .1); s.lineTo(k * 1.25, .45); s.lineTo(k * .9, .25); s.lineTo(k * .75, .6); s.lineTo(k * .4, .35); s.lineTo(0, .45); put(w, new THREE.ShapeGeometry(s), fur, 0, 0, 0).rotation.x = Math.PI / 2; const e = put(w, new THREE.BoxGeometry(1.5, .03, .1), pale, k * .8, .02, -.36); e.rotation.y = k * .08; return w; });
+  const bolts = []; for (let i = 0; i < 9; i++) { const o = put(g, new THREE.BoxGeometry(.03, .03, .55), volt, 0, 0, 0); bolts.push(o); } g.userData = { wings, bolts }; return g;
+}
+export function flapNue(g, t) { g.userData.wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * Math.sin(t * 17) * .55; }); for (const o of g.userData.bolts) { o.position.set((Math.random() - .5) * 2.6, (Math.random() - .5) * .8, (Math.random() - .5) * 1.2); o.rotation.set(Math.random() * 6, Math.random() * 6, 0); } }
 export function flicker(g, t) { g.userData.licks.forEach((o, i) => { const k = .7 + .5 * Math.sin(t * 31 + i * 1.9); o.scale.set(k, .7 + k * .6, k); }); g.rotation.z = t * 6; }
 // 참격: -Z로 날아가는 초승달
 export function buildCleave() {
@@ -288,14 +313,18 @@ export const redSky = () => tex(512, (c, s) => {
   const l = c.createLinearGradient(0, 0, 0, s); l.addColorStop(0, '#2a0210'); l.addColorStop(.5, '#a3122e'); l.addColorStop(1, '#1c0109'); c.fillStyle = l; c.fillRect(0, 0, s, s);
   for (let i = 0; i < 170; i++) { const x = Math.random() * s, y = Math.random() * s, q = 20 + Math.random() * 70, g = c.createRadialGradient(x, y, 0, x, y, q); g.addColorStop(0, i % 3 ? 'rgba(18,0,8,.5)' : 'rgba(255,110,110,.3)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - q, y - q, q * 2, q * 2); }
 });
+// 마허라의 바퀴: 테, 살 여덟 개, 밖으로 튀어나온 손잡이. 돌아가는 부분을 돌려준다
+function buildWheel(wheel, gold) {
+  const spin = new THREE.Group(), put = (geo, x, z) => { const o = new THREE.Mesh(geo, gold); o.position.set(x, 0, z); o.castShadow = true; spin.add(o); return o; }; wheel.add(spin);
+  put(new THREE.TorusGeometry(.33, .035, 10, 40), 0, 0).rotation.x = Math.PI / 2; put(new THREE.CylinderGeometry(.085, .085, .075, 20), 0, 0); put(new THREE.TorusGeometry(.15, .014, 8, 28), 0, 0).rotation.x = Math.PI / 2;
+  for (let i = 0; i < 8; i++) { const q = i * Math.PI / 4, c = Math.cos(q), s = Math.sin(q), o = put(new THREE.CylinderGeometry(.018, .018, .44, 8), c * .22, s * .22); o.rotation.set(0, -q, Math.PI / 2, 'YXZ'); put(new THREE.SphereGeometry(.042, 12, 10), c * .46, s * .46); }
+  return spin;
+}
 function buildForm(a) {
   const std = (color, rough = .7, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, side: THREE.DoubleSide }), black = std('#17171a', .95), line = std('#3a3a40', .8), gold = std('#ffc21f', .35, .2), bone = std('#fbfbf7', .55), grey = std('#a9a9ad', .7);
   gold.emissive.set('#6b4300'); bone.emissive.set('#4a4a4c');
   const parts = [], put = (p, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }, group = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); parts.push(g); return g; }, B = (x, y, z) => new THREE.BoxGeometry(x, y, z);
-  // 머리 위 바퀴: 테, 살 여덟 개, 밖으로 튀어나온 손잡이
-  const wheel = group(a.head, 0, .86, 0), spin = new THREE.Group(); wheel.rotation.x = .38; wheel.add(spin);
-  put(spin, new THREE.TorusGeometry(.33, .035, 10, 40), gold, 0, 0, 0).rotation.x = Math.PI / 2; put(spin, new THREE.CylinderGeometry(.085, .085, .075, 20), gold, 0, 0, 0); put(spin, new THREE.TorusGeometry(.15, .014, 8, 28), gold, 0, 0, 0).rotation.x = Math.PI / 2;
-  for (let i = 0; i < 8; i++) { const q = i * Math.PI / 4, c = Math.cos(q), s = Math.sin(q), o = put(spin, new THREE.CylinderGeometry(.018, .018, .44, 8), gold, c * .22, 0, s * .22); o.rotation.set(0, -q, Math.PI / 2, 'YXZ'); put(spin, new THREE.SphereGeometry(.042, 12, 10), gold, c * .46, 0, s * .46); }
+  const wheel = group(a.head, 0, .86, 0); wheel.rotation.x = .38; const spin = buildWheel(wheel, gold);
   // 눈가에서 뻗은 날개: 깃 네 장씩
   const wings = [-1, 1].map(k => {
     const g = group(a.head, k * .1, .24, -.2);
@@ -320,7 +349,7 @@ function buildForm(a) {
 }
 // 바퀴는 적응할 때마다 한 칸씩 돌고, 날개는 늘 나부낀다
 export function liveForm(a, t, dt) {
-  const f = a.form; if (!f?.on) return; if (f.kind === 2) { liveGojo(a, t, dt); return; } if (f.kind === 3) { liveSukuna(a, t); return; } f.spin.rotation.y += (f.turn - f.spin.rotation.y) * Math.min(1, dt * 7);
+  const f = a.form; if (!f?.on) return; if (f.kind === 2) { liveGojo(a, t, dt); return; } if (f.kind > 2) { if (f.spin) f.spin.rotation.y += (f.turn - f.spin.rotation.y) * Math.min(1, dt * 7); liveSukuna(a, t); return; } f.spin.rotation.y += (f.turn - f.spin.rotation.y) * Math.min(1, dt * 7);
   f.wings.forEach((g, i) => { const k = i ? 1 : -1; g.rotation.set(Math.sin(t * 5 + i) * .07, k * (-.55 + Math.sin(t * 6.5) * .2), k * Math.sin(t * 6.5 + .8) * .1); });
 }
 
@@ -328,6 +357,6 @@ export function liveForm(a, t, dt) {
 export function holdGun(a, w, model, skin) {
   const key = w + '|' + (skin ?? '');
   if (!a.guns[key]) { const g = buildGun(model, skin); g.position.set(.17, 0, -.45); g.traverse(o => { o.castShadow = true; }); a.arms.add(g); a.guns[key] = g; }
-  for (const k in a.guns) a.guns[k].visible = k === key && model !== 'gojo' && model !== 'sukuna';
+  for (const k in a.guns) a.guns[k].visible = k === key && model !== 'gojo' && model !== 'sukuna' && model !== 'meguna';
   return a.guns[key];
 }

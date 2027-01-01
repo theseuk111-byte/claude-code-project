@@ -21,6 +21,7 @@ export const SOUNDS = {
   machete: { swish: [.5, 800, 2300, .2] },
   infinity: { swish: [.46, 1900, 5200, .24], ring: [.06, 2300, .6] },
   sukuna: { swish: [.4, 700, 3000, .1], thump: [.55, 130, 50, .11] },
+  meguna: { swish: [.6, 1400, 6200, .2], thump: [.4, 170, 50, .14], ring: [.05, 2700, .3] },
   gojo: { swish: [.34, 900, 2600, .1], thump: [.45, 150, 60, .09] },
   mahora: { swish: [.6, 700, 3600, .22], thump: [.35, 120, 45, .16], ring: [.05, 1500, .4] },
   katana: { swish: [.42, 2600, 7200, .24], ring: [.07, 3100, .5] },

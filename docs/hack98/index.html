@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>핵쟁이 98</title>
+<meta name="description" content="모두가 핵을 쓰는 옛날 느낌 3D 총싸움. 설치도 로그인도 없이 브라우저에서 바로, 혼자 또는 열두 명까지.">
+<meta property="og:title" content="핵쟁이 98"><meta property="og:description" content="모두가 핵을 쓰는 옛날 느낌 3D 총싸움. 로그인 없이 바로 접속!"><meta property="og:image" content="https://theseuk111-byte.github.io/claude-code-project/hack98/img/hero.jpg"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%237a1f12'/%3E%3Cpath d='M7 1h2v4H7zM7 11h2v4H7zM1 7h4v2H1zM11 7h4v2h-4zM7 7h2v2H7z' fill='%23f7c948'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.39.0/dist/galmuri.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+:root{--red:#7a1f12;--go:#f7c948;--teal:#12443f;--face:#c3c0b6;--ink:#1d130f;--pale:#fff6e3;--g:max(5vw,18px)}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;color-scheme:light;background:var(--face);color:var(--ink);font:17px/1.65 'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;word-break:keep-all;overflow-x:clip}
+h1,h2,h3,nav b,.btn,dt{font-family:Galmuri11,DotumChe,'돋움체',monospace;font-weight:700;line-height:1.2;margin:0}
+h2{font-size:clamp(30px,4.6vw,48px)}h3{font-size:20px}p,dl,dd{margin:0}img{display:block;max-width:100%;image-rendering:pixelated}a{color:inherit}
+:focus-visible{outline:3px solid #2aa198;outline-offset:3px}
+nav{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:clamp(12px,3vw,28px);height:60px;padding:0 var(--g);background:var(--red);color:var(--pale)}
+nav b{margin-right:auto;font-size:21px;color:var(--go)}nav a{text-decoration:none;line-height:44px}nav a:hover{text-decoration:underline;text-underline-offset:6px}
+.btn{display:inline-block;background:var(--go);color:var(--ink);text-decoration:none;font-size:19px;padding:14px 26px;border:3px solid;border-color:#fff3c0 #6b4b00 #6b4b00 #fff3c0;cursor:pointer}
+.btn:hover{background:#ffdc70}.btn:active{border-color:#6b4b00 #fff3c0 #fff3c0 #6b4b00}nav .btn{font-size:16px;line-height:1.2;padding:9px 16px}nav .btn:hover{text-decoration:none}
+header{position:relative;min-height:min(86vh,800px);display:flex;align-items:flex-end;color:#fff;background:#3a2226 url(img/hero.jpg) 70% 50%/cover;image-rendering:pixelated}
+header::before{content:"";position:absolute;inset:0;background:linear-gradient(80deg,#1a0c0ce0 8%,#1a0c0c80 36%,#1a0c0c00 60%)}
+header div{position:relative;padding:40px var(--g) 56px;max-width:640px}
+h1{font-size:clamp(58px,10vw,112px);line-height:1;color:var(--go);text-shadow:.05em .05em 0 var(--red),.1em .1em 0 #1a0c0c}
+header p{font-size:20px;margin:26px 0;max-width:420px}header small{display:block;font-size:15px;margin-top:14px}
+.band{padding:clamp(44px,6vw,84px) var(--g)}.in{max-width:1240px;margin:auto}
+.red{background:var(--red);color:var(--pale)}.red ol{list-style:none;padding:0;margin:30px 0 0;display:grid;grid-template-columns:repeat(3,1fr);gap:26px 5vw}.red h3{color:var(--go);margin-bottom:8px}
+.shot{display:grid;grid-template-columns:7fr 5fr;background:var(--ink);color:var(--pale)}.shot img{width:100%;height:100%;min-height:360px;max-height:560px;object-fit:cover}.shot div{align-self:center;padding:36px clamp(20px,4vw,64px);display:grid;gap:14px}.shot h2{color:var(--go);font-size:clamp(28px,3.4vw,40px)}
+.shot.flip img{order:2}.shot.flip{grid-template-columns:5fr 7fr;background:var(--teal)}
+.win{background:#dcd8c9;border:3px solid;border-color:#fffdf2 #26241e #26241e #fffdf2;padding:5px;margin-top:28px}.bar{background:var(--red);color:var(--pale);padding:8px 12px;font-family:Galmuri11,monospace;display:flex;justify-content:space-between;gap:10px}
+#hk{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));column-gap:30px;padding:6px 14px 14px;margin:0}
+#hk div{padding:12px 0;border-bottom:1px solid #8b877c;display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-content:start}#hk dt{font-size:17px}#hk b{font:400 15px/1.5 Galmuri11,monospace;color:var(--red)}#hk dd{grid-column:1/-1;font-size:15.5px;line-height:1.5}
+#gn{display:grid;grid-template-columns:repeat(3,1fr);gap:26px 4vw;margin-top:26px}#gn img{width:100%;mix-blend-mode:multiply}#gn div{display:flex;justify-content:space-between;gap:10px;align-items:baseline;border-top:3px solid var(--ink);padding-top:8px}#gn p{font-size:15.5px}#gn span{font-family:Galmuri11,monospace;color:var(--red)}
+.go{background:#d96f3d}.two{display:grid;grid-template-columns:1fr 1fr;gap:34px 6vw}.two ul{list-style:none;margin:0;padding:0}.two li{padding:13px 0;border-top:2px solid #1d130f55}
+form{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}form label{flex-basis:100%;font-weight:600}input{flex:1 1 180px;font:inherit;height:56px;padding:0 14px;background:#fffdf2;color:var(--ink);border:3px solid;border-color:#55524a #fffdf2 #fffdf2 #55524a;border-radius:0}
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px 24px;margin-top:24px}.keys div{display:flex;gap:12px;align-items:center}.keys dt{flex:none;min-width:62px;text-align:center;background:#fffdf2;border:3px solid;border-color:#fff #55524a #55524a #fff;padding:8px 9px;font-size:16px}
+footer{background:var(--ink);color:#e6d9c6;padding:40px var(--g);display:flex;flex-wrap:wrap;gap:18px 40px;align-items:center;font-size:15px}footer b{font:700 26px/1 Galmuri11,monospace;color:var(--go)}footer p{flex:1 1 300px}
+@media(max-width:760px){nav a:not(.btn){display:none}header{background-position:74% 0}header::before{background:linear-gradient(0deg,#1a0c0cf0 14%,#1a0c0c90 46%,#1a0c0c00 76%)}.red ol,.two{grid-template-columns:minmax(0,1fr)}.shot,.shot.flip{grid-template-columns:minmax(0,1fr)}.shot.flip img{order:0}.shot img{min-height:0;height:58vw}#gn{grid-template-columns:1fr 1fr}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<nav aria-label="주 메뉴"><b>핵쟁이 98</b><a href="#hacks">핵</a><a href="#guns">총</a><a href="#together">함께하기</a><a href="#controls">조작법</a><a class="btn" href="play.html">플레이</a></nav>
+<header><div><h1>핵쟁이 98</h1><p>모두가 핵을 쓰는 총싸움. 이겨서 번 돈으로 핵을 사고, 더 센 핵으로 이기세요.</p><a class="btn" href="play.html">지금 시작하기</a><small>설치도 로그인도 없습니다. 컴퓨터와 휴대폰에서 됩니다.</small></div></header>
+<main>
+<section class="band red"><div class="in"><h2>여기서는 핵이 규칙입니다</h2>
+<ol><li><h3>싸운다</h3>한 명 잡을 때마다 $60. 개인전은 3분 동안 가장 많이 잡은 사람이, 팀전은 50킬을 먼저 채운 팀이 이깁니다.</li><li><h3>산다</h3>핵상회에서 핵과 총을 삽니다. 1등을 하면 $800과 함께 아직 없는 핵을 하나 받습니다.</li><li><h3>들키지 않는다</h3>사람들이 신고하면 의심도가 오르고, 가득 차면 30초 동안 밴입니다. 티 나게 쓰지 마세요.</li></ol></div></section>
+<section class="shot"><img src="img/fly.jpg" width="1600" height="900" alt="노을 진 도시의 벽돌 전장 위를 플라이핵으로 떠다니며 총을 쏘는 캐릭터들"><div><h2>하늘도 전장</h2><p>플라이핵으로 날고, 슈퍼점프로 옥상에 오르고, 순간이동으로 등 뒤에 나타납니다. 벽돌 골목, 컨테이너, 높은 건물이 있는 넓은 맵입니다.</p></div></section>
+<section class="shot flip"><img src="img/esp.jpg" width="1600" height="900" loading="lazy" alt="소총을 든 1인칭 화면. 벽 너머 적이 이름과 체력이 적힌 상자로 보인다"><div><h2>벽은 장식</h2><p>벽뚫핵을 켜면 벽 너머 적의 이름, 체력, 거리가 보입니다. 관통핵까지 있으면 벽째로 쏩니다.</p></div></section>
+<section class="band" id="hacks"><div class="in"><h2>핵 24가지</h2><p>에임핵 하나는 공짜로 들고 시작합니다. 나머지는 하나씩 모으고 업그레이드합니다.</p>
+<div class="win"><div class="bar"><span>핵상회</span><span>최고 레벨의 효과</span></div><dl id="hk"></dl></div></div></section>
+<section class="band" id="guns" style="background:#dedac9"><div class="in"><h2>총 6자루</h2><div id="gn"></div></div></section>
+<section class="band go" id="together"><div class="in two"><div><h2>친구를 부르세요</h2><p style="margin-top:14px">같은 방 이름을 쓰면 만납니다. 그냥 시작하면 지금 하고 있는 사람들의 방에 들어가고, 빈자리는 AI가 채웁니다.</p>
+<form id="jf"><label for="rn">친구와 정한 방 이름</label><input id="rn" maxlength="16" autocomplete="off"><button class="btn">들어가기</button></form></div>
+<ul><li>한 방에 열두 명까지 함께합니다.</li><li>AI는 핵을 쓰지 않습니다. 대신 말이 많습니다.</li><li>방을 먼저 연 사람의 컴퓨터가 게임을 돌립니다. 그 사람이 나가면 다른 사람이 이어받아 새 판을 시작합니다.</li><li>돈과 핵은 쓰던 브라우저에 저장됩니다. 저장 코드를 적어 두면 다른 기기에서도 이어 할 수 있습니다.</li><li>같은 방 사람끼리는 직접 연결되어 IP 주소가 오갑니다. 닉네임에 실명은 쓰지 마세요.</li></ul></div></section>
+<section class="band" id="controls"><div class="in"><h2>조작법</h2><dl class="keys" id="ky"></dl><p style="margin-top:24px">휴대폰은 화면 왼쪽으로 움직이고 오른쪽을 밀어 둘러봅니다. 발사, 조준, 점프 버튼이 있습니다.</p></div></section>
+</main>
+<footer><b>핵쟁이 98</b><p>게임 안에서만 쓰는 가짜 핵입니다. 다른 게임에서는 아무 일도 하지 않습니다.</p><a class="btn" href="play.html">지금 시작하기</a></footer>
+<script>
+{
+const HK=[['에임핵','공짜','사방의 적 머리에 바로 고정'],['유도탄핵',500,'총알이 휘어서 머리에 명중'],['왕머리핵',300,'적 머리가 3.2배로 커짐'],['자동발사핵',300,'조준선에 닿으면 알아서 발사'],['연사핵',300,'가장 빠른 발사, 탄창 3배'],['노리코일',150,'반동 없음'],['데미지핵',400,'피해 2배'],['폭발탄핵',500,'맞은 적 주변 6m까지 피해'],['관통핵',400,'벽을 뚫어도 피해 그대로'],['빠른장전핵',200,'총알 무한'],['벽뚫핵',200,'적의 몸이 벽을 뚫고 빛남'],['레이더핵',150,'맵 전체의 적과 보는 방향'],['플라이핵',300,'마음껏 비행, 속도 2배'],['스피드핵',200,'이동 속도 2배'],['슈퍼점프핵',150,'공중 점프 무제한'],['순간이동핵',400,'누를 때마다 22m'],['뒤치기핵',350,'적의 등 뒤로 순간이동'],['투명핵',400,'7m 안에서만 보임'],['스핀봇',250,'빙빙 돌아 총알 45% 회피'],['방탄핵',400,'받는 피해 절반'],['흡혈핵',300,'준 피해의 70%만큼 회복'],['체력재생핵',250,'초당 체력 45 회복'],['돈복사핵',500,'1킬에 $180'],['우회핵',300,'신고당해도 의심도가 75% 덜 오름']],
+GN=[['소총','공짜','균형 잡힌 연발 총'],['산탄총','$300','가까이서 8발이 한꺼번에'],['저격총','$700','머리를 맞히면 한 방'],['권총','공짜','빠르게 뛰는 보조 총'],['기관단총','$400','가장 빠른 연사'],['경기관총','$900','100발을 쏟아붓는 대신 느림']],
+KY=[['WASD','이동'],['Space','점프'],['왼쪽 클릭','발사'],['오른쪽 클릭','조준'],['1–6','총 바꾸기'],['R','장전'],['F','비행'],['Q','순간이동'],['X','뒤치기'],['G','에임핵 켜고 끄기'],['V','핵 신고'],['B','상점'],['Enter','채팅'],['Tab','점수판']],$=i=>document.getElementById(i);
+$('hk').innerHTML=HK.map(([n,p,d])=>`<div><dt>${n}</dt><b>${p>0?'$'+p+'부터':p}</b><dd>${d}</dd></div>`).join('');
+$('gn').innerHTML=GN.map(([n,p,d],i)=>`<article><img src="img/gun${i}.png" width="285" height="96" alt="${n}"><div><h3>${n}</h3><span>${p}</span></div><p>${d}</p></article>`).join('');
+$('ky').innerHTML=KY.map(([k,d])=>`<div><dt>${k}</dt><dd>${d}</dd></div>`).join('');
+$('jf').onsubmit=e=>{e.preventDefault();const r=$('rn').value.trim();if(r)location.href='play.html#r='+encodeURIComponent(r);else $('rn').focus()};
+}
+</script>
+</body>
+</html>
